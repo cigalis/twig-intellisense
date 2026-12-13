@@ -1,0 +1,12 @@
+    <div class="{{ user.name|upper }}">
+    {%- if items is not empty and loop.first -%}
+    {# a comment {{ not twig }} #}
+    {{ path('home', {id: 1}) ~ "a#{b}c" }}
+    <script>const url = "{{ path('x') }}";</script>
+    <style>.a { color: {{ color }}; }</style>
+    {% verbatim %}<b>{{ raw }}</b>{% endverbatim %}
+    <p>{{ a }}</p>
+{% set total = items|length * 2 ?? 0 %}
+{% for item in user.orders if item.paid %}
+  {{ item.getTotal() }}
+{% endfor %}

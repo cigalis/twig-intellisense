@@ -1,0 +1,72 @@
+{
+  "name": "twig-vscode",
+  "displayName": "Twig",
+  "description": "Twig support for VS Code that keeps every HTML feature: emmet, HTML/CSS completion, Symfony-aware Twig intelligence.",
+  "version": "0.0.1",
+  "publisher": "cigalis",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "keywords": [
+    "twig",
+    "symfony",
+    "html",
+    "emmet"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Symfony introspection (bin/console) only runs in trusted workspaces."
+    }
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "twig",
+        "aliases": [
+          "Twig",
+          "HTML (Twig)"
+        ],
+        "extensions": [
+          ".twig"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "twig",
+        "scopeName": "text.html.twig",
+        "path": "./syntaxes/twig.tmLanguage.json",
+        "embeddedLanguages": {
+          "source.css": "css",
+          "source.js": "javascript",
+          "meta.embedded.statement.twig": "twig",
+          "meta.embedded.expression.twig": "twig"
+        },
+        "tokenTypes": {
+          "meta.tag string.quoted": "other"
+        }
+      }
+    ],
+    "configurationDefaults": {
+      "emmet.includeLanguages": {
+        "twig": "html"
+      }
+    }
+  },
+  "scripts": {
+    "test": "vscode-tmgrammar-snap -s text.html.twig -g node_modules/tm-grammars/grammars/html.json -g node_modules/tm-grammars/grammars/css.json -g node_modules/tm-grammars/grammars/javascript.json -g syntaxes/twig.tmLanguage.json \"test/grammar/*.twig\"",
+    "test:update": "vscode-tmgrammar-snap -s text.html.twig -g node_modules/tm-grammars/grammars/html.json -g node_modules/tm-grammars/grammars/css.json -g node_modules/tm-grammars/grammars/javascript.json -g syntaxes/twig.tmLanguage.json --updateSnapshot \"test/grammar/*.twig\"",
+    "test:e2e": "node test/e2e/run.js"
+  },
+  "devDependencies": {
+    "@vscode/test-electron": "^3.1.0",
+    "tm-grammars": "^1.32.22",
+    "vscode-tmgrammar-test": "^0.1.3"
+  }
+}

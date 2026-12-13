@@ -1,0 +1,17 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run Extension",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": [
+        "--extensionDevelopmentPath=${workspaceFolder}/packages/client",
+        "--disable-extension=moetelo.twiggy",
+        "--disable-extension=mblode.twig-language-2",
+        "--disable-extension=stanislav.vscode-twig",
+        "--disable-extension=rholdos.twig-language-support"
+      ]
+    }
+  ]
+}

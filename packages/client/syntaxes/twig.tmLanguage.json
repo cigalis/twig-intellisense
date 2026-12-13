@@ -1,0 +1,149 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Twig",
+  "scopeName": "text.html.twig",
+  "patterns": [{ "include": "text.html.basic" }],
+  "injections": {
+    "L:text.html.twig - (meta.embedded.statement.twig | meta.embedded.expression.twig | comment.block.twig | meta.verbatim.twig)": {
+      "patterns": [
+        { "include": "#comment" },
+        { "include": "#verbatim" },
+        { "include": "#statement" },
+        { "include": "#output" }
+      ]
+    }
+  },
+  "repository": {
+    "comment": {
+      "name": "comment.block.twig",
+      "begin": "\\{#",
+      "end": "#\\}",
+      "beginCaptures": { "0": { "name": "punctuation.definition.comment.begin.twig" } },
+      "endCaptures": { "0": { "name": "punctuation.definition.comment.end.twig" } }
+    },
+    "verbatim": {
+      "name": "meta.verbatim.twig",
+      "begin": "(\\{%[-~]?)\\s*(verbatim|raw)\\s*([-~]?%\\})",
+      "end": "(\\{%[-~]?)\\s*(endverbatim|endraw)\\s*([-~]?%\\})",
+      "beginCaptures": {
+        "1": { "name": "punctuation.section.embedded.begin.twig" },
+        "2": { "name": "keyword.control.twig" },
+        "3": { "name": "punctuation.section.embedded.end.twig" }
+      },
+      "endCaptures": {
+        "1": { "name": "punctuation.section.embedded.begin.twig" },
+        "2": { "name": "keyword.control.twig" },
+        "3": { "name": "punctuation.section.embedded.end.twig" }
+      },
+      "patterns": [{ "include": "text.html.basic" }]
+    },
+    "statement": {
+      "name": "meta.embedded.statement.twig",
+      "begin": "\\{%[-~]?",
+      "end": "[-~]?%\\}",
+      "beginCaptures": { "0": { "name": "punctuation.section.embedded.begin.twig" } },
+      "endCaptures": { "0": { "name": "punctuation.section.embedded.end.twig" } },
+      "patterns": [
+        { "match": "\\G\\s*([a-zA-Z_]\\w*)", "captures": { "1": { "name": "keyword.control.twig" } } },
+        { "include": "#expression" }
+      ]
+    },
+    "output": {
+      "name": "meta.embedded.expression.twig",
+      "begin": "\\{\\{[-~]?",
+      "end": "[-~]?\\}\\}",
+      "beginCaptures": { "0": { "name": "punctuation.section.embedded.begin.twig" } },
+      "endCaptures": { "0": { "name": "punctuation.section.embedded.end.twig" } },
+      "patterns": [{ "include": "#expression" }]
+    },
+    "expression": {
+      "patterns": [
+        { "include": "#string-double" },
+        { "include": "#string-single" },
+        { "match": "\\b\\d[\\d_]*(?:\\.\\d[\\d_]*)?(?:[eE][+-]?\\d+)?\\b", "name": "constant.numeric.twig" },
+        { "match": "\\b(?:true|false|null|none|TRUE|FALSE|NULL|NONE)\\b", "name": "constant.language.twig" },
+        {
+          "match": "\\b(is)\\s+(?:(not)\\s+)?(same\\s+as|divisible\\s+by|[a-zA-Z_]\\w*)",
+          "captures": {
+            "1": { "name": "keyword.operator.word.twig" },
+            "2": { "name": "keyword.operator.word.twig" },
+            "3": { "name": "support.function.test.twig" }
+          }
+        },
+        { "match": "\\b(?:and|or|xor|not|in|matches|starts\\s+with|ends\\s+with|b-and|b-or|b-xor)\\b", "name": "keyword.operator.word.twig" },
+        { "match": "\\b(?:as|with|only|ignore|missing|from|import|if|else)\\b", "name": "keyword.other.twig" },
+        {
+          "match": "(\\|)\\s*([a-zA-Z_]\\w*)",
+          "captures": {
+            "1": { "name": "keyword.operator.filter.twig" },
+            "2": { "name": "support.function.filter.twig" }
+          }
+        },
+        {
+          "match": "(\\??\\.)\\s*([a-zA-Z_]\\w*)(?=\\s*\\()",
+          "captures": {
+            "1": { "name": "punctuation.accessor.twig" },
+            "2": { "name": "entity.name.function.method.twig" }
+          }
+        },
+        {
+          "match": "(\\??\\.)\\s*([a-zA-Z_]\\w*)",
+          "captures": {
+            "1": { "name": "punctuation.accessor.twig" },
+            "2": { "name": "variable.other.property.twig" }
+          }
+        },
+        { "match": "\\b[a-zA-Z_]\\w*(?=\\s*\\()", "name": "support.function.twig" },
+        { "match": "\\b(?:_self|_context|_charset|loop)\\b", "name": "variable.language.twig" },
+        { "match": "\\b[a-zA-Z_]\\w*\\b", "name": "variable.other.twig" },
+        { "match": "=>", "name": "storage.type.function.arrow.twig" },
+        { "match": "\\?\\?|\\?:|\\.\\.\\.|\\.\\.|\\*\\*|===?|!==?|<=>|<=|>=|//|[-+*/%~?:=<>]", "name": "keyword.operator.twig" },
+        { "match": ",", "name": "punctuation.separator.twig" },
+        {
+          "begin": "\\(",
+          "end": "\\)",
+          "beginCaptures": { "0": { "name": "punctuation.section.group.begin.twig" } },
+          "endCaptures": { "0": { "name": "punctuation.section.group.end.twig" } },
+          "patterns": [{ "include": "#expression" }]
+        },
+        {
+          "begin": "\\[",
+          "end": "\\]",
+          "beginCaptures": { "0": { "name": "punctuation.section.array.begin.twig" } },
+          "endCaptures": { "0": { "name": "punctuation.section.array.end.twig" } },
+          "patterns": [{ "include": "#expression" }]
+        },
+        {
+          "name": "meta.mapping.twig",
+          "begin": "\\{",
+          "end": "\\}",
+          "beginCaptures": { "0": { "name": "punctuation.section.mapping.begin.twig" } },
+          "endCaptures": { "0": { "name": "punctuation.section.mapping.end.twig" } },
+          "patterns": [{ "include": "#expression" }]
+        }
+      ]
+    },
+    "string-double": {
+      "name": "string.quoted.double.twig",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        { "match": "\\\\.", "name": "constant.character.escape.twig" },
+        {
+          "name": "meta.interpolation.twig",
+          "begin": "#\\{",
+          "end": "\\}",
+          "beginCaptures": { "0": { "name": "punctuation.section.interpolation.begin.twig" } },
+          "endCaptures": { "0": { "name": "punctuation.section.interpolation.end.twig" } },
+          "patterns": [{ "include": "#expression" }]
+        }
+      ]
+    },
+    "string-single": {
+      "name": "string.quoted.single.twig",
+      "begin": "'",
+      "end": "'",
+      "patterns": [{ "match": "\\\\.", "name": "constant.character.escape.twig" }]
+    }
+  }
+}
