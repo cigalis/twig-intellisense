@@ -88,7 +88,7 @@
             "php"
           ],
           "scope": "resource",
-          "markdownDescription": "The command that runs PHP for the project's tools, as a program and its arguments. Tools are given paths relative to the workspace folder. For PHP in Docker, use for example `[\"docker\", \"compose\", \"exec\", \"-T\", \"php\", \"php\"]`, with the container's working directory at the project root (otherwise add `\"-w\", \"/app\"` before the service name)."
+          "markdownDescription": "The command that runs PHP for the project's tools, as a program and its arguments. Tools are given paths relative to the workspace folder. For PHP in Docker, use for example `[\"docker\", \"compose\", \"exec\", \"-T\", \"php\", \"php\"]`, with the container's working directory at the project root (otherwise add `\"-w\", \"/app\"` before the service name). Set it in the workspace settings; see [PHP in Docker](https://github.com/cigalis/twig-intellisense/tree/main/packages/client#php-in-docker)."
         },
         "twigIntellisense.twigCsFixer.enable": {
           "type": "boolean",

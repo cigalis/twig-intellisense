@@ -21,7 +21,22 @@ Twig support for VS Code that **keeps everything you get in HTML files**: Emmet,
 
 ## PHP in Docker
 
-Tools from your project (Twig-CS-Fixer) run with `php` from your machine by default. If PHP runs in a Docker container, set the command that runs it in the workspace's `.vscode/settings.json`:
+Tools from your project (Twig-CS-Fixer) run with the `php` of your machine by default. If your project's PHP runs in Docker, tell the extension how to reach it with the `twigIntellisense.phpCommand` setting: the program and arguments that start PHP, as a list.
+
+### 1. Find your PHP service and its working directory
+
+In a terminal, at the root of the project:
+
+```sh
+docker compose config --services  # the service that runs PHP, e.g. php, app, fpm
+docker compose exec php pwd       # its working directory, e.g. /app or /var/www/html
+```
+
+The working directory must be the folder where your project (with `vendor/`) is mounted.
+
+### 2. Add the setting to the project
+
+Create or edit `.vscode/settings.json` at the root of the project (or use *Preferences: Open Workspace Settings (JSON)*). It is a per-project setting: put it in the workspace, not in your user settings.
 
 ```json
 {
@@ -29,7 +44,34 @@ Tools from your project (Twig-CS-Fixer) run with `php` from your machine by defa
 }
 ```
 
-`php` is the Compose service here. Paths are passed relative to the workspace folder, so the container's working directory must be the project root: if it is not, add `"-w", "/app"` (your mount point) before the service name. The container must be running. In a [Dev Container](https://code.visualstudio.com/docs/devcontainers/containers), the extension already runs inside the container: keep the default.
+Here the first `php` is the service name, the second one is the PHP program in the container. `-T` tells Docker not to allocate a terminal: the extension runs the command in the background, without one.
+
+Common variants:
+
+| Your setup | `twigIntellisense.phpCommand` |
+| --- | --- |
+| Compose, working directory is the project root | `["docker", "compose", "exec", "-T", "php", "php"]` |
+| Compose, project mounted elsewhere (e.g. `/var/www/html`) | `["docker", "compose", "exec", "-T", "-w", "/var/www/html", "php", "php"]` |
+| Compose file outside the project root | `["docker", "compose", "-f", "docker/compose.yaml", "exec", "-T", "php", "php"]` |
+| Plain container, by name | `["docker", "exec", "-i", "-w", "/app", "my-container", "php"]` |
+
+### 3. Check it
+
+- The container must be running (`docker compose up -d`).
+- The workspace must be trusted: tools never run in Restricted Mode.
+- Run the same command by hand, from the root of the project:
+
+  ```sh
+  docker compose exec -T php php vendor/bin/twig-cs-fixer --version
+  ```
+
+- Open and save a Twig file: Twig-CS-Fixer problems appear in the Problems panel. If nothing shows, the reason is in the *Twig IntelliSense* output channel (*View: Toggle Output*).
+
+### How it works
+
+The extension runs the command from the workspace folder and appends PHP's arguments with paths relative to that folder, for example `vendor/bin/twig-cs-fixer lint … templates/base.html.twig`. That is why the container's working directory must be the project root. The extension checks that `vendor/bin/twig-cs-fixer` exists on your machine, so `vendor/` must be in the project folder, as a bind mount usually provides.
+
+In a [Dev Container](https://code.visualstudio.com/docs/devcontainers/containers), the extension already runs inside the container: keep the default `["php"]`.
 
 ## Roadmap
 
