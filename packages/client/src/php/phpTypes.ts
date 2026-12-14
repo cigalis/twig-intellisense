@@ -1,12 +1,26 @@
 import * as vscode from 'vscode';
-import type { PhpClass, PhpMember, PhpTypes } from '../twig/types.ts';
-import { parseImports, parseMemberHover, parseParents } from './declarations.ts';
+import type { PhpClass, PhpMember, PhpTypes, Typed } from '../twig/types.ts';
+import { parseImports, parseMemberHover, parseParents, parseValueHover } from './declarations.ts';
 
 const INTELEPHENSE = 'bmewburn.vscode-intelephense-client';
 // Intelephense reports traits as modules.
 const CLASS_KINDS = new Set([vscode.SymbolKind.Class, vscode.SymbolKind.Interface, vscode.SymbolKind.Enum, vscode.SymbolKind.Module]);
 const MEMBER_KINDS = new Set([vscode.SymbolKind.Property, vscode.SymbolKind.Method]);
-const cache = new Map<string, Promise<PhpClass<vscode.Location> | undefined>>();
+const classes = new Map<string, Promise<PhpClass<vscode.Location> | undefined>>();
+const values = new Map<string, Promise<Typed<vscode.Location> | undefined>>();
+
+function cached<T>(cache: Map<string, Promise<T | undefined>>, key: string, load: () => Promise<T | undefined>): Promise<T | undefined> {
+  let found = cache.get(key);
+  if (!found) {
+    const loading = load().catch(() => undefined);
+    // Not found may mean "not indexed yet": ask again next time.
+    void loading.then((c) => {
+      if (!c && cache.get(key) === loading) cache.delete(key);
+    });
+    cache.set(key, (found = loading));
+  }
+  return found;
+}
 
 /**
  * PHP classes from the PHP extension's providers (Intelephense), through VS Code's `vscode.execute…Provider`
@@ -14,26 +28,27 @@ const cache = new Map<string, Promise<PhpClass<vscode.Location> | undefined>>();
  * Without a PHP extension the commands return nothing, and so does this.
  */
 export const phpTypes: PhpTypes<vscode.Location> = {
-  findClass(name) {
-    const key = name.toLowerCase();
-    let found = cache.get(key);
-    if (!found) {
-      const loading = loadClass(name).catch(() => undefined);
-      // Not found may mean "not indexed yet": ask again next time.
-      void loading.then((c) => {
-        if (!c && cache.get(key) === loading) cache.delete(key);
-      });
-      cache.set(key, (found = loading));
-    }
-    return found;
-  },
+  findClass: (name) => cached(classes, name.toLowerCase(), () => loadClass(name)),
+  typeAt: (location) => cached(values, `${location.uri}#${location.range.start.line}:${location.range.start.character}`, () => loadType(location)),
 };
 
-/** Forgets classes when PHP files change. */
+/** Forgets classes and value types when PHP files change. */
 export function watchPhpTypes(context: vscode.ExtensionContext): void {
   const watcher = vscode.workspace.createFileSystemWatcher('**/*.php');
-  const clear = () => cache.clear();
+  const clear = () => {
+    classes.clear();
+    values.clear();
+  };
   context.subscriptions.push(watcher, watcher.onDidChange(clear), watcher.onDidCreate(clear), watcher.onDidDelete(clear));
+}
+
+const markdownOf = (hovers: vscode.Hover[] = []) => hovers.flatMap((h) => h.contents).map((c) => (typeof c === 'string' ? c : c.value)).join('\n\n');
+
+/** The type of the PHP expression at `location`, from its hover: a docblock type is relative to the member's class. */
+async function loadType({ uri, range }: vscode.Location): Promise<Typed<vscode.Location> | undefined> {
+  await vscode.extensions.getExtension(INTELEPHENSE)?.activate();
+  const { type, declaredIn } = parseValueHover(markdownOf(await vscode.commands.executeCommand<vscode.Hover[]>('vscode.executeHoverProvider', uri, range.start)));
+  return type ? { type, from: declaredIn ? await phpTypes.findClass(declaredIn) : undefined } : undefined;
 }
 
 const fullName = (s: vscode.SymbolInformation) => (s.containerName ? `${s.containerName}\\${s.name}` : s.name);
@@ -63,8 +78,7 @@ async function loadClass(name: string): Promise<PhpClass<vscode.Location> | unde
   const declaration = flat(outline).find((s) => CLASS_KINDS.has(s.kind) && s.name === className);
   const members = await Promise.all(
     (declaration?.children ?? []).filter((s) => MEMBER_KINDS.has(s.kind)).map(async (s): Promise<PhpMember<vscode.Location> | undefined> => {
-      const hovers = (await vscode.commands.executeCommand<vscode.Hover[]>('vscode.executeHoverProvider', uri, s.selectionRange.start)) ?? [];
-      const documentation = hovers.flatMap((h) => h.contents).map((c) => (typeof c === 'string' ? c : c.value)).join('\n\n');
+      const documentation = markdownOf(await vscode.commands.executeCommand<vscode.Hover[]>('vscode.executeHoverProvider', uri, s.selectionRange.start));
       const { visible, type, parameters } = parseMemberHover(documentation);
       if (!visible) return undefined;
       const kind = s.kind === vscode.SymbolKind.Method ? 'method' : 'property';

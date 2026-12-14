@@ -335,6 +335,46 @@ const tests = {
       ['src/Entity/User.php', 17],
     );
   },
+  async 'Types template variables from the controllers that render them (Intelephense)'() {
+    const root = vscode.workspace.workspaceFolders[0].uri;
+    const open = async (file) => {
+      const doc = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(root, 'templates/user', file));
+      await vscode.window.showTextDocument(doc);
+      return doc;
+    };
+    const after = (doc, text) => doc.positionAt(doc.getText().indexOf(text) + text.length);
+    const labels = async (doc, text) => (await vscode.commands.executeCommand(
+      'vscode.executeCompletionItemProvider', doc.uri, after(doc, text), '.')).items.map(label);
+    const has = (doc, text, ...names) => poll(async () => {
+      const found = await labels(doc, text);
+      for (const name of names) assert.ok(found.includes(name), `no "${name}" after "${text}" in ${doc.fileName}: ${found}`);
+      return found;
+    }, 60000, 2000);
+
+    // UserController renders profile.html.twig with a User, and with an Admin: members of both.
+    const profile = await open('profile.html.twig');
+    const user = await has(profile, '{{ user.', 'fullName', 'permissions', 'email');
+    assert.strictEqual(user.filter((n) => n === 'email').length, 1, '"email" listed twice');
+    const hovers = await vscode.commands.executeCommand('vscode.executeHoverProvider', profile.uri, after(profile, '{{ us'));
+    const hover = hovers.flatMap((h) => h.contents.map((c) => c.value ?? c)).join('\n');
+    assert.match(hover, /\\App\\Entity\\User user/);
+    assert.match(hover, /\\App\\Entity\\Admin user/);
+
+    // {% types %} overrides the controller's type.
+    const settings = await open('settings.html.twig');
+    const city = await has(settings, '{{ user.', 'city');
+    assert.ok(!city.includes('email'), 'the controller type is used despite {% types %}');
+
+    // #[Template] method; a docblock type (Collection<int, Order>) relative to User's file.
+    const address = await open('address.html.twig');
+    await has(address, '{{ address.', 'city');
+    await has(address, '{{ order.', 'reference');
+
+    // The partial gets `member` from `include … with`, and the including template's `user`.
+    const details = await open('_details.html.twig');
+    await has(details, '{{ member.', 'fullName', 'permissions');
+    await has(details, '{{ user.', 'fullName');
+  },
 };
 
 exports.run = async () => {

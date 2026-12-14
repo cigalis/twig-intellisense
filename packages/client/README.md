@@ -2,7 +2,7 @@
 
 Twig support for VS Code that **keeps everything you get in HTML files**: Emmet, HTML/CSS/JavaScript completion, tag auto-closing, smart Enter between tags. It adds Twig on top instead of replacing HTML.
 
-> Early preview. HTML ergonomics, core Twig IntelliSense, Symfony integration and typed variables are here; controller-inferred types are on the roadmap below.
+> Early preview. HTML ergonomics, core Twig IntelliSense, Symfony integration and typed variables (declared or inferred from controllers) are here.
 
 ## Features
 
@@ -30,6 +30,7 @@ Twig support for VS Code that **keeps everything you get in HTML files**: Emmet,
   {{ user.fullName }}
   {% for order in user.orders %}{{ order.reference }}{% endfor %}
   ```
+- **Variables typed from controllers**: without `{% types %}`, a variable gets the type of the value the project's PHP code passes for it: `$this->render('user/profile.html.twig', ['user' => $user])` (also `renderView()`, `renderBlock()`, `renderBlockView()`, `renderForm()`, Twig's `$twig->render()`) and `#[Template('user/profile.html.twig')]` methods (keys of the arrays they return), in `src/**/*.php`. Intelephense gives the value's type (a typed parameter, a variable, a method's return type). When several controllers render the same template with different types, completion lists the members of all of them and hover on the variable shows each type. Included templates get the types too: from `with {member: user}` and, unless `only`, the including template's own variables (`{% include %}`, `{% embed %}`, `include()`). `{% types %}`, `{% set %}` and `{% for %}` take precedence. Template names come from Symfony's loader paths, else from the path under `templates/`.
 - **Outline** of blocks and macros.
 - **Go to definition** of templates (`extends`, `include`, `embed`, `use`, `import`, `from`, `include()`, `source()`) found in Symfony's template paths or in `templates/` folders, and from a block to the parent block it overrides.
 
@@ -103,16 +104,13 @@ The extension runs the command from the workspace folder and appends PHP's argum
 
 In a [Dev Container](https://code.visualstudio.com/docs/devcontainers/containers), the extension already runs inside the container: keep the default `["php"]`.
 
-## Roadmap
-
-- Typed variables inferred from controllers' `render()` calls.
-
 ## Known limitations
 
 - The HTML language server reads Twig as plain text. Markup split across Twig branches (`{% if %}<div a>{% else %}<div b>{% endif %}</div>`) or Twig inside a tag (`<div {{ attrs }}>`) can confuse tag auto-closing and folding.
 - JavaScript inside `<script>` is not validated in Twig files, so no errors are reported there, false or real.
 - Other Twig extensions also define the `twig` language: disable them to avoid conflicts.
 - Typed variables: scopes are approximate: a `{% set %}` applies to the rest of the template, a `for` variable to the loop body. Short class names in docblocks are resolved with the file's `use` imports, then its namespace, then any class with that name. Right after opening a project, Intelephense needs a moment to index it.
+- Variables typed from controllers: only render calls with a plain string template name and an array literal of `'key' => value` pairs are read (not `compact()`, variables holding the array, or spreads); the type is the one Intelephense shows on the value (the last member of a call chain). PHP files are read from disk, so unsaved changes count once saved. Propagation through includes stops after 5 levels.
 
 ## Contributing
 

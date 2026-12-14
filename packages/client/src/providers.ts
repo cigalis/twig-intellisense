@@ -3,23 +3,13 @@ import * as vscode from 'vscode';
 import { symfonyFor } from './symfony/console.ts';
 import { mergeEntries, templatePaths, type Route } from './symfony/debug.ts';
 import { phpTypes } from './php/phpTypes.ts';
+import { templateOf, usageOf } from './project.ts';
 import { contextAt, openBlockAt, parentNames, regionAt, type Context } from './twig/context.ts';
 import { FILTERS, FUNCTIONS, PAIRED_TAGS, TAGS, TESTS, type Entry } from './twig/core.ts';
-import { parse, walk, type Template } from './twig/structure.ts';
-import { attributeNames, classFor, findMember, typeOf, type Outer, type PhpClass, type PhpMember } from './twig/types.ts';
+import { walk, type Template } from './twig/structure.ts';
+import { attributeNames, classFor, findMember, outerVariables, typeOf, type PhpClass, type PhpMember } from './twig/types.ts';
 
 type StringContext = Extract<Context, { kind: 'string' }>;
-
-const cache = new WeakMap<vscode.TextDocument, { version: number; template: Template }>();
-
-/** Parsed template of a document, cached per document version. */
-export function templateOf(document: vscode.TextDocument): Template {
-  const cached = cache.get(document);
-  if (cached?.version === document.version) return cached.template;
-  const template = parse(document.getText());
-  cache.set(document, { version: document.version, template });
-  return template;
-}
 
 function documentation(entry: Entry): vscode.MarkdownString {
   return new vscode.MarkdownString()
@@ -46,10 +36,8 @@ const KINDS = {
   function: vscode.CompletionItemKind.Function,
 };
 
-/** Variables of a document's template from outside it. */
-function outerOf(_document: vscode.TextDocument): Outer<vscode.Location> | undefined {
-  return undefined;
-}
+/** Variables of a document's template from outside it: from the controllers that render it, the templates that include it. */
+const outerOf = (document: vscode.TextDocument) => outerVariables(usageOf(document.uri), phpTypes);
 
 /** The PHP classes of the object before `.` in an attribute context (several when its variable has several origins). */
 async function receiverClasses(document: vscode.TextDocument, template: Template, context: Extract<Context, { kind: 'attribute' }>) {

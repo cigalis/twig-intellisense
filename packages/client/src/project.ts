@@ -1,0 +1,127 @@
+import * as vscode from 'vscode';
+import { scanRenders } from './php/renders.ts';
+import { symfonyFor } from './symfony/console.ts';
+import { templateNames } from './symfony/debug.ts';
+import { parse, type Template } from './twig/structure.ts';
+import { includesOf, type Usage } from './twig/types.ts';
+
+const parsed = new WeakMap<vscode.TextDocument, { version: number; template: Template }>();
+
+/** Parsed template of a document, cached per document version. */
+export function templateOf(document: vscode.TextDocument): Template {
+  const cached = parsed.get(document);
+  if (cached?.version === document.version) return cached.template;
+  const template = parse(document.getText());
+  parsed.set(document, { version: document.version, template });
+  return template;
+}
+
+/** Variables that PHP files pass to templates, by PHP file URI. */
+const renders = new Map<string, { template: string; name: string; location: vscode.Location }[]>();
+/** Names of the templates that Twig files include or embed, by Twig file URI. */
+const includes = new Map<string, string[]>();
+
+const EXCLUDED = '{**/node_modules/**,**/vendor/**,**/var/**}';
+
+/** PHP files under the folder's `src/`, Twig files out of `vendor/`, `var/` and `node_modules/`. */
+function indexed(uri: vscode.Uri): boolean {
+  if (!vscode.workspace.getWorkspaceFolder(uri)) return false;
+  const relative = vscode.workspace.asRelativePath(uri, false);
+  if (uri.path.endsWith('.php')) return relative.startsWith('src/');
+  return uri.path.endsWith('.twig') && !/(?:^|\/)(?:node_modules|vendor|var)\//.test(relative);
+}
+
+const positionAt = (text: string, offset: number) => {
+  const before = text.slice(0, offset);
+  return new vscode.Position(before.split('\n').length - 1, offset - before.lastIndexOf('\n') - 1);
+};
+
+async function scan(uri: vscode.Uri): Promise<void> {
+  const key = uri.toString();
+  let text: string;
+  try {
+    text = new TextDecoder().decode(await vscode.workspace.fs.readFile(uri));
+  } catch {
+    renders.delete(key);
+    includes.delete(key);
+    return;
+  }
+  if (uri.path.endsWith('.php')) {
+    renders.set(key, scanRenders(text).map(({ template, name, offset }) => ({ template, name, location: new vscode.Location(uri, positionAt(text, offset)) })));
+  } else {
+    includes.set(key, includesOf(parse(text)).flatMap((include) => include.names));
+  }
+}
+
+/**
+ * Indexes, in the background, the render calls of the project's PHP files and the includes of its Twig files,
+ * rescanning changed files after a short delay. Providers only read the index: they never wait for it.
+ */
+export function watchProject(context: vscode.ExtensionContext): void {
+  const pending = new Set<string>();
+  let timer: NodeJS.Timeout | undefined;
+  const schedule = (uri: vscode.Uri) => {
+    if (!indexed(uri)) return;
+    pending.add(uri.toString());
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      pending.forEach((key) => void scan(vscode.Uri.parse(key)));
+      pending.clear();
+    }, 500);
+  };
+  const scanFolders = async (folders: readonly vscode.WorkspaceFolder[] = []) => {
+    for (const folder of folders) {
+      const php = await vscode.workspace.findFiles(new vscode.RelativePattern(folder, 'src/**/*.php'));
+      const twig = await vscode.workspace.findFiles(new vscode.RelativePattern(folder, '**/*.twig'), new vscode.RelativePattern(folder, EXCLUDED));
+      // One file at a time: a background task that never competes with the editor.
+      for (const uri of [...php, ...twig].filter(indexed)) await scan(uri);
+    }
+  };
+  void scanFolders(vscode.workspace.workspaceFolders);
+
+  const watcher = vscode.workspace.createFileSystemWatcher('**/*.{php,twig}');
+  const forget = (uri: vscode.Uri) => {
+    renders.delete(uri.toString());
+    includes.delete(uri.toString());
+  };
+  context.subscriptions.push(
+    watcher,
+    watcher.onDidChange(schedule),
+    watcher.onDidCreate(schedule),
+    watcher.onDidDelete(forget),
+    vscode.workspace.onDidChangeWorkspaceFolders((e) => void scanFolders(e.added)),
+    { dispose: () => clearTimeout(timer) },
+  );
+}
+
+/** A Twig file's template: the open document's, else the file's. */
+async function templateAt(uri: vscode.Uri): Promise<Template> {
+  const open = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
+  // Reading the file, not opening a document: opening one would run Twig-CS-Fixer on it.
+  return open ? templateOf(open) : parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(uri)));
+}
+
+/** How the project uses the template of a Twig file: the render calls and includes of the same workspace folder. */
+export function usageOf(uri: vscode.Uri): Usage<vscode.Location> {
+  const names = new Set(templateNames(uri.fsPath, symfonyFor(uri)?.twig?.loaderPaths));
+  const folder = vscode.workspace.getWorkspaceFolder(uri)?.uri.toString();
+  const inFolder = ([file]: [string, unknown]) => vscode.workspace.getWorkspaceFolder(vscode.Uri.parse(file))?.uri.toString() === folder;
+  return {
+    id: uri.toString(),
+    rendered: (name) =>
+      [...renders].filter(inFolder).flatMap(([, variables]) => variables.filter((v) => v.name === name && names.has(v.template)).map((v) => v.location)),
+    async includers() {
+      const found: Awaited<ReturnType<Usage<vscode.Location>['includers']>> = [];
+      for (const entry of includes) {
+        if (!entry[1].some((name) => names.has(name)) || !inFolder(entry)) continue;
+        const parent = vscode.Uri.parse(entry[0]);
+        const template = await templateAt(parent).catch(() => undefined);
+        if (!template) continue;
+        for (const include of includesOf(template)) {
+          if (include.names.some((name) => names.has(name))) found.push({ template, include, usage: usageOf(parent) });
+        }
+      }
+      return found;
+    },
+  };
+}
