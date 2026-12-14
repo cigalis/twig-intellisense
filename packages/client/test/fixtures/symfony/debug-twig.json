@@ -1,0 +1,71 @@
+{
+    "functions": {
+        "parent": null,
+        "range": [
+            "start",
+            "end",
+            "step = 1"
+        ],
+        "path": [
+            "name",
+            "parameters = []",
+            "relative = false"
+        ],
+        "url": [
+            "name",
+            "parameters = []",
+            "schemeRelative = false"
+        ],
+        "render_*": [
+            "strategy",
+            "uri",
+            "options = []"
+        ],
+        "greet": [
+            "name",
+            "greeting = null"
+        ]
+    },
+    "filters": {
+        "raw": null,
+        "upper": [
+            "string"
+        ],
+        "number_format": [
+            "decimal = null",
+            "decimalPoint = null",
+            "thousandSep = null"
+        ],
+        "price": [
+            "decimals = 0",
+            "decPoint = \".\""
+        ]
+    },
+    "tests": [
+        "even",
+        "divisible by",
+        "even_number"
+    ],
+    "globals": {
+        "site_name": "Demo",
+        "app": {},
+        "support_email": "support@example.com"
+    },
+    "loader_paths": {
+        "@Admin": [
+            "lib/admin/templates"
+        ],
+        "@Shared": [
+            "/opt/shared/templates"
+        ],
+        "@WebProfiler": [
+            "vendor/symfony/web-profiler-bundle/Resources/views"
+        ],
+        "@!WebProfiler": [
+            "vendor/symfony/web-profiler-bundle/Resources/views"
+        ],
+        "(None)": [
+            "templates"
+        ]
+    }
+}
