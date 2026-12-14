@@ -78,6 +78,17 @@ test('unknown tags are paired only when their end tag exists', () => {
   assert.deepEqual(blocks.map((b) => b.tag), ['custom']);
 });
 
+test('custom tags never get pairing problems', () => {
+  const text = '{% sw_macro_function f() %}{% return 1 %}{% end_sw_macro_function %}{% x %}{% x %}{% else %}{% endx %}{% endy %}';
+  const { blocks, problems } = parse(text);
+  assert.deepEqual(problems, []);
+  assert.deepEqual([...walk(blocks)].map((b) => [b.tag, b.middles.length, !!b.close]), [
+    ['sw_macro_function', 0, true],
+    ['x', 0, false],
+    ['x', 1, true],
+  ]);
+});
+
 test('reports unclosed, unexpected and mismatched tags', () => {
   const text = '{% for x in y %}{% if a %}{% endfor %}{% endif %}{% else %}{% block b %}{{ x';
   const messages = parse(text).problems.map((p) => [slice(text, p.start, p.end), p.message]);

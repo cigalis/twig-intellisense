@@ -29,7 +29,8 @@ export interface Template {
   problems: Problem[];
 }
 
-// Plus the deprecated or removed paired tags still found in older templates.
+// Plus the deprecated or removed paired tags still found in older templates. Pairing problems are
+// only reported for these: custom tags (from extensions) can have optional or oddly named end tags.
 const PAIRED = new Set([...PAIRED_TAGS, 'filter', 'spaceless', 'raw']);
 const MIDDLES: Record<string, string[]> = { else: ['if', 'for', 'guard'], elseif: ['if'] };
 const DELIMITERS = { comment: '{#', output: '{{', statement: '{%' } as const;
@@ -40,7 +41,7 @@ export function parse(text: string): Template {
   const problems: Problem[] = [];
   const roots: Block[] = [];
   const stack: Block[] = [];
-  const endTags = new Set(regions.filter((r) => r.tag.startsWith('end')).map((r) => r.tag.slice(3)));
+  const endTags = new Set(regions.filter((r) => r.tag.startsWith('end')).map((r) => openerOf(r.tag)));
 
   for (const region of regions) {
     if (!region.closed) {
@@ -51,18 +52,18 @@ export function parse(text: string): Template {
 
     if (Object.hasOwn(MIDDLES, tag)) {
       const top = stack.at(-1);
-      if (top && MIDDLES[tag].includes(top.tag)) top.middles.push(region);
+      if (top && (MIDDLES[tag].includes(top.tag) || !PAIRED.has(top.tag))) top.middles.push(region);
       else problems.push(at(region, `Unexpected "${tag}" tag.`));
     } else if (tag.length > 3 && tag.startsWith('end')) {
-      const name = tag.slice(3);
+      const name = openerOf(tag);
       const index = stack.findLastIndex((b) => b.tag === name);
       if (index === -1) {
-        problems.push(at(region, `Unexpected "${tag}" tag: no open "${name}".`));
+        if (PAIRED.has(name)) problems.push(at(region, `Unexpected "${tag}" tag: no open "${name}".`));
         continue;
       }
       for (const unclosed of stack.splice(index + 1).reverse()) {
         unclosed.end = region.start;
-        problems.push(unclosedProblem(unclosed));
+        if (PAIRED.has(unclosed.tag)) problems.push(unclosedProblem(unclosed));
       }
       stack.pop()!.close = region;
     } else if (isPaired(region, text, endTags)) {
@@ -76,7 +77,7 @@ export function parse(text: string): Template {
       stack.push(block);
     }
   }
-  for (const unclosed of stack) problems.push(unclosedProblem(unclosed));
+  for (const unclosed of stack) if (PAIRED.has(unclosed.tag)) problems.push(unclosedProblem(unclosed));
   return { text, regions, blocks: roots, problems };
 }
 
@@ -87,6 +88,11 @@ function isPaired(region: Region, text: string, endTags: Set<string>): boolean {
   if (tag === 'block' || tag === 'set') return /^\s*\w+\s*$/.test(args);
   if (tag === 'verbatim' || tag === 'raw') return true;
   return PAIRED.has(tag) || (!tag.startsWith('end') && endTags.has(tag));
+}
+
+/** `endif` closes `if`; Shopware's `end_sw_macro_function` closes `sw_macro_function`. */
+function openerOf(endTag: string): string {
+  return endTag.slice(endTag[3] === '_' ? 4 : 3);
 }
 
 function at(region: Region, message: string): Problem {
