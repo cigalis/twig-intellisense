@@ -27,3 +27,18 @@ export function parseParents(php: string, name: string): string[] {
   // Trait members override inherited ones, as in PHP.
   return [...traits, ...extended].map((s) => s.trim());
 }
+
+/**
+ * The type of a PHP expression from its hover (Intelephense's markdown): a variable's (`_@var_`/`_@param_`, fully qualified),
+ * a called method's return or a property's type, or the class of `new Foo`. `declaredIn` is the member's class:
+ * a docblock type is relative to its file.
+ */
+export function parseValueHover(markdown: string): { type?: string; declaredIn?: string } {
+  const header = /^__([\w\\]+?)(::\$?\w+)?__$/m.exec(markdown);
+  const owner = header?.[1].replace(/\\\\/g, '\\');
+  const tag = (name: string) => new RegExp(`_@${name}_ \`([^\`]+)\``).exec(markdown)?.[1].replace(/\s+(?:\.\.\.)?\$\w+$/, '');
+  const type = tag('return') ?? tag('var') ?? tag('param');
+  if (type) return { type, declaredIn: header?.[2] ? owner : undefined };
+  if (owner && !header?.[2] && /```php\n(?:<\?php\n)?[\w ]*\b(?:class|interface|enum)\b/.test(markdown)) return { type: `\\${owner}` };
+  return {};
+}

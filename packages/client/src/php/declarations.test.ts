@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseImports, parseMemberHover, parseParents } from './declarations.ts';
+import { parseImports, parseMemberHover, parseParents, parseValueHover } from './declarations.ts';
 
 // Hovers given by Intelephense 1.18.5.
 test('reads member hovers', () => {
@@ -37,4 +37,22 @@ test('reads parents and traits', () => {
   assert.deepEqual(parseParents(php, 'A'), ['HasTimestamps', '\\Foo\\Named', 'Sluggable', 'Base']);
   assert.deepEqual(parseParents('<?php\ninterface I extends J, K {}', 'I'), ['J', 'K']);
   assert.deepEqual(parseParents('<?php\nclass B {}', 'A'), []);
+});
+
+// Hovers given by Intelephense 1.18.5 on values passed to templates (test/fixtures/workspace/src/Controller).
+test('reads value hovers', () => {
+  assert.deepEqual(parseValueHover('_@param_ `\\App\\Entity\\Admin $admin`'), { type: '\\App\\Entity\\Admin', declaredIn: undefined });
+  assert.deepEqual(parseValueHover('_@var_ `\\Doctrine\\Common\\Collections\\Collection<int, \\App\\Entity\\Order> $orders`'), {
+    type: '\\Doctrine\\Common\\Collections\\Collection<int, \\App\\Entity\\Order>', declaredIn: undefined,
+  });
+  assert.deepEqual(parseValueHover('__App\\\\Entity\\\\User::getOrders__\n\n```php\n<?php\npublic function getOrders(): Collection { }\n```\n\n_@return_ `Collection<int, Order>`'), {
+    type: 'Collection<int, Order>', declaredIn: 'App\\Entity\\User',
+  });
+  assert.deepEqual(parseValueHover('__App\\\\Entity\\\\User::$email__\n\n```php\n<?php\npublic string $email;\n```\n\n_@var_ `string $email`'), {
+    type: 'string', declaredIn: 'App\\Entity\\User',
+  });
+  assert.deepEqual(parseValueHover('__App\\\\Entity\\\\Order__\n\n```php\n<?php\nclass Order { }\n```'), { type: '\\App\\Entity\\Order' });
+  const arrayMap = 'Applies the callback to the elements of the given arrays\n\n```php\narray_map( callable $callback , array $array1 [, array $... ]): array\n```\n\n\n__array\\_map__\n\n```php\n<?php\nfunction array_map(?callable $callback, array $array, array ...$arrays): array { }\n```\n\n_@param_ `(callable(TItem $item): TReturn)|null $callback`  \nCallback function to run for each element in each array.\n\n_@param_ `array<string|int, TItem> $array`  \nAn array to run through the callback function.\n\n_@return_ `array<string|int, TReturn>`  \nan array containing all the elements.';
+  assert.equal(parseValueHover(arrayMap).type, 'array<string|int, TReturn>');
+  assert.deepEqual(parseValueHover(''), {});
 });
