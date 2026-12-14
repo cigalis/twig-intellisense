@@ -13,7 +13,7 @@ This is an open-source project: **everything is written in English**: code, iden
 - `packages/client`: VS Code extension (language contribution, TextMate grammar, language configuration).
   HTML/CSS/JS features come from VS Code's built-in HTML extension: `htmlLanguageParticipants` in `package.json` plus `extension.js`, which activates that extension for Twig files.
 
-## Commands (from `packages/client`)
+## Commands (from `packages/client`; `test` and `test:e2e` also work from the repo root)
 - `pnpm test`: TextMate grammar snapshot tests (`test/grammar/*.twig`). After an intended grammar change, run `pnpm test:update` and review the `.snap` diff.
 - `pnpm test:e2e`: editor behaviour in a real VS Code (Enter rules, auto-closing, emmet, HTML/CSS features). Downloads VS Code into `.vscode-test/` on first run. Tests that type keystrokes need the VS Code window to have OS focus; they are reported as skipped otherwise.
 - F5 in VS Code (`Run Extension`) to try the extension by hand.
