@@ -15,9 +15,21 @@ Twig support for VS Code that **keeps everything you get in HTML files**: Emmet,
 - **Twig completion**: tags, filters, functions and tests, with their documentation. Paired tags insert their end tag, and `{% end… %}` suggests the tag to close first.
 - **Hover documentation** for Twig tags, filters, functions and tests.
 - **Syntax errors**: unclosed `{{`, `{%`, `{#`, missing or unexpected end tags.
-- **[Twig-CS-Fixer](https://github.com/VincentLanglet/Twig-CS-Fixer) problems**: when the workspace folder has `vendor/bin/twig-cs-fixer`, its errors and warnings show when a Twig file is opened or saved, with the project's configuration. Trusted workspaces only; settings `twigIntellisense.twigCsFixer.enable` and `twigIntellisense.phpExecutable`.
+- **[Twig-CS-Fixer](https://github.com/VincentLanglet/Twig-CS-Fixer) problems**: when the workspace folder has `vendor/bin/twig-cs-fixer`, its errors and warnings show when a Twig file is opened or saved, with the project's configuration. Trusted workspaces only; settings `twigIntellisense.twigCsFixer.enable` and `twigIntellisense.phpCommand`.
 - **Outline** of blocks and macros.
 - **Go to definition** of templates (`extends`, `include`, `embed`, `use`, `import`, `from`, `include()`, `source()`) found in `templates/` folders, and from a block to the parent block it overrides.
+
+## PHP in Docker
+
+Tools from your project (Twig-CS-Fixer) run with `php` from your machine by default. If PHP runs in a Docker container, set the command that runs it in the workspace's `.vscode/settings.json`:
+
+```json
+{
+  "twigIntellisense.phpCommand": ["docker", "compose", "exec", "-T", "php", "php"]
+}
+```
+
+`php` is the Compose service here. Paths are passed relative to the workspace folder, so the container's working directory must be the project root: if it is not, add `"-w", "/app"` (your mount point) before the service name. The container must be running. In a [Dev Container](https://code.visualstudio.com/docs/devcontainers/containers), the extension already runs inside the container: keep the default.
 
 ## Roadmap
 

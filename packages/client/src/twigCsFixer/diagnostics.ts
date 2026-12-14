@@ -10,13 +10,19 @@ const SEVERITY = {
   notice: vscode.DiagnosticSeverity.Information,
 };
 
+const TOKEN = /\w+|([^\s\w])\1*/;
+
 function toDiagnostic(document: vscode.TextDocument, violation: CsViolation): vscode.Diagnostic {
   const start = document.validatePosition(
     new vscode.Position(Math.max((violation.line ?? 1) - 1, 0), Math.max((violation.column ?? 1) - 1, 0)),
   );
-  const range = violation.column
-    ? (document.getWordRangeAtPosition(start) ?? document.validateRange(new vscode.Range(start, start.translate(0, 1))))
-    : document.lineAt(start.line).range;
+  // The column points at a token: underline it (a word, or a run like `{{`), not a word that ends there.
+  const token = document.getWordRangeAtPosition(document.validatePosition(start.translate(0, 1)), TOKEN);
+  const range = !violation.column
+    ? document.lineAt(start.line).range
+    : token?.start.isEqual(start)
+      ? token
+      : document.validateRange(new vscode.Range(start, start.translate(0, 1)));
   const diagnostic = new vscode.Diagnostic(range, violation.message, SEVERITY[violation.level]);
   diagnostic.source = 'twig-cs-fixer';
   if (violation.rule) diagnostic.code = violation.rule;
@@ -37,23 +43,28 @@ export function watchTwigCsFixer(context: vscode.ExtensionContext): void {
     const folder = vscode.workspace.getWorkspaceFolder(document.uri);
     const config = vscode.workspace.getConfiguration('twigIntellisense', document);
     if (!folder || !config.get<boolean>('twigCsFixer.enable')) return;
-    const binary = path.join(folder.uri.fsPath, 'vendor', 'bin', 'twig-cs-fixer');
-    if (!existsSync(binary)) return;
+    const root = folder.uri.fsPath;
+    if (!existsSync(path.join(root, 'vendor', 'bin', 'twig-cs-fixer'))) return;
+    const [php = 'php', ...phpArgs] = config.get<string[]>('phpCommand') ?? [];
 
     const key = document.uri.toString();
     running.get(key)?.kill();
-    // Twig-CS-Fixer has no stdin mode: it lints the saved file (hence no run on dirty documents). `--no-cache` keeps it from writing into the project; `--debug` adds rule names.
-    const args = ['-d', 'display_errors=stderr', binary, 'lint', '--no-cache', '--debug', '--report=github', document.uri.fsPath];
-    const child = execFile(config.get<string>('phpExecutable') || 'php', args, { cwd: folder.uri.fsPath, timeout: 30_000, maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
+    // Twig-CS-Fixer has no stdin mode: it lints the saved file (hence no run on dirty documents).
+    // Paths are relative to the folder, so they also hold in a container whose working directory is the project.
+    // `--no-cache` keeps it from writing into the project; `--debug` adds rule names.
+    const file = path.relative(root, document.uri.fsPath).split(path.sep).join('/');
+    const args = [...phpArgs, '-d', 'display_errors=stderr', 'vendor/bin/twig-cs-fixer', 'lint', '--no-cache', '--debug', '--report=github', file];
+    const child = execFile(php, args, { cwd: root, timeout: 30_000, maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
       if (running.get(key) !== child) return; // a newer run replaced this one
       running.delete(key);
-      // Exit code 1 only means that errors were found.
-      if (error && error.code !== 1) {
+      const violations = parseGithubReport(stdout);
+      // Exit code 1 means that errors were found; with none, it is a failure, e.g. `docker compose exec` on a stopped service.
+      if (error && (error.code !== 1 || violations.length === 0)) {
         collection.delete(document.uri);
         log.appendLine(`twig-cs-fixer failed on ${document.uri.fsPath}: ${error.message}\n${stdout}${stderr}`);
         return;
       }
-      collection.set(document.uri, parseGithubReport(stdout).map((v) => toDiagnostic(document, v)));
+      collection.set(document.uri, violations.map((v) => toDiagnostic(document, v)));
     });
     running.set(key, child);
   };
