@@ -1,10 +1,13 @@
 import type { Region } from './lexer.ts';
 import { walk, type Block, type Template } from './structure.ts';
+import { chainBefore } from './types.ts';
 
 /** What the cursor is on, inside a Twig region. `start` is where the word or string value starts. */
 export type Context =
   | { kind: 'tag'; start: number; region: Region; hasArguments: boolean }
   | { kind: 'filter' | 'test' | 'function'; start: number; region: Region }
+  /** An attribute after `receiver.`: `receiver` is the chain before the dot, e.g. `['user', 'address']`. */
+  | { kind: 'attribute'; start: number; region: Region; receiver: string[] }
   | { kind: 'string'; start: number; end: number; value: string; region: Region; templateReference: boolean };
 
 const TEMPLATE_TAGS = new Set(['extends', 'include', 'embed', 'use', 'import', 'from']);
@@ -40,7 +43,12 @@ export function contextAt(template: Template, offset: number): Context | undefin
   }
   if (/\|\s*$/.test(head)) return { kind: 'filter', start, region };
   if (/\bis\s+(?:not\s+)?$/.test(head)) return { kind: 'test', start, region };
-  if (/\.\s*$/.test(head) || /\d$/.test(head)) return undefined; // property access or number
+  const dot = /\.\s*$/.exec(head);
+  if (dot) {
+    const receiver = chainBefore(head.slice(0, dot.index));
+    return receiver && { kind: 'attribute', start, region, receiver };
+  }
+  if (/\d$/.test(head)) return undefined; // number
   return { kind: 'function', start, region };
 }
 

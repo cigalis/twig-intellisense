@@ -1,7 +1,9 @@
 import * as vscode from 'vscode';
-import { contextAt, openBlockAt, parentNames, regionAt } from './twig/context.ts';
+import { phpTypes } from './php/phpTypes.ts';
+import { contextAt, openBlockAt, parentNames, regionAt, type Context } from './twig/context.ts';
 import { FILTERS, FUNCTIONS, PAIRED_TAGS, TAGS, TESTS, type Entry } from './twig/core.ts';
 import { parse, walk, type Template } from './twig/structure.ts';
+import { attributeNames, classFor, findMember, typeOf } from './twig/types.ts';
 
 const cache = new WeakMap<vscode.TextDocument, { version: number; template: Template }>();
 
@@ -28,8 +30,26 @@ const KINDS = {
   function: vscode.CompletionItemKind.Function,
 };
 
+/** The PHP class of the object before `.` in an attribute context, from `{% types %}`, `set` and `for`. */
+async function receiverClass(template: Template, context: Extract<Context, { kind: 'attribute' }>) {
+  const receiver = await typeOf(template, context.start, context.receiver, phpTypes);
+  return receiver && classFor(receiver, phpTypes);
+}
+
+/** The PHP member of the attribute under `position` (`email` in `user.email`), with its range. */
+async function memberAt(document: vscode.TextDocument, position: vscode.Position) {
+  const range = document.getWordRangeAtPosition(position, /[a-zA-Z_]\w*/);
+  if (!range) return undefined;
+  const template = templateOf(document);
+  const context = contextAt(template, document.offsetAt(range.end));
+  if (context?.kind !== 'attribute') return undefined;
+  const cls = await receiverClass(template, context);
+  const member = cls && findMember(cls, document.getText(range));
+  return member && { member, range };
+}
+
 export const completionProvider: vscode.CompletionItemProvider = {
-  provideCompletionItems(document, position, _token, trigger) {
+  async provideCompletionItems(document, position, _token, trigger) {
     const template = templateOf(document);
     const offset = document.offsetAt(position);
     const context = contextAt(template, offset);
@@ -37,6 +57,20 @@ export const completionProvider: vscode.CompletionItemProvider = {
     // A space only opens the list where a name is expected: `{% ` and `is `, not between operands.
     if (trigger.triggerCharacter === ' ' && context.kind !== 'tag' && context.kind !== 'test') return undefined;
     const range = new vscode.Range(document.positionAt(context.start), position);
+
+    if (context.kind === 'attribute') {
+      const cls = await receiverClass(template, context);
+      if (!cls) return undefined;
+      return [...attributeNames(cls)].map(([name, member]) => {
+        const isMethod = member.kind === 'method' && name === member.name;
+        const item = new vscode.CompletionItem(name, isMethod ? vscode.CompletionItemKind.Method : vscode.CompletionItemKind.Property);
+        item.range = range;
+        item.detail = member.type;
+        if (member.documentation) item.documentation = new vscode.MarkdownString(member.documentation);
+        if (isMethod && member.parameters) item.insertText = new vscode.SnippetString(`${name}($0)`);
+        return item;
+      });
+    }
 
     const items = ENTRIES[context.kind].map((entry) => {
       const item = new vscode.CompletionItem(entry.name, KINDS[context.kind]);
@@ -69,12 +103,16 @@ export const completionProvider: vscode.CompletionItemProvider = {
 };
 
 export const hoverProvider: vscode.HoverProvider = {
-  provideHover(document, position) {
+  async provideHover(document, position) {
     const range = document.getWordRangeAtPosition(position, /[a-zA-Z_]\w*/);
     if (!range) return undefined;
     const template = templateOf(document);
     const context = contextAt(template, document.offsetAt(range.end));
     if (!context || context.kind === 'string') return undefined;
+    if (context.kind === 'attribute') {
+      const found = await memberAt(document, position);
+      return found?.member.documentation ? new vscode.Hover(new vscode.MarkdownString(found.member.documentation), found.range) : undefined;
+    }
     const word = document.getText(range);
     if (context.kind === 'function' && !/^\s*\(/.test(template.text.slice(document.offsetAt(range.end)))) return undefined;
 
@@ -124,7 +162,8 @@ export const definitionProvider: vscode.DefinitionProvider = {
     if (block && block.name && block.nameStart !== undefined && offset >= block.nameStart && offset <= block.nameStart + block.name.length) {
       return findParentBlock(template, block.name, new Set([document.uri.toString()]));
     }
-    return undefined;
+    const found = await memberAt(document, position);
+    return found && [{ originSelectionRange: found.range, targetUri: found.member.location.uri, targetRange: found.member.location.range }];
   },
 };
 
