@@ -11,18 +11,18 @@ This is an open-source project: **everything is written in English**: code, iden
 
 ## Layout
 - `packages/client`: the VS Code extension. Twig features are VS Code providers written in TypeScript, bundled by esbuild into `dist/extension.js` (no separate language server).
-  - `src/twig/`: editor-independent Twig code, unit tested: `lexer.ts` (regions), `structure.ts` (tag pairing, syntax problems), `context.ts` (what the cursor is on), `core.ts` (built-in tags, filters, functions, tests).
+  - `src/twig/`: editor-independent Twig code, unit tested: `lexer.ts` (regions), `structure.ts` (tag pairing, syntax problems), `context.ts` (what the cursor is on), `core.ts` (built-in tags, filters, functions, tests), `types.ts` (typed variables: `{% types %}`, `set`/`for` propagation, Twig attribute rules, over a `PhpTypes` interface faked in tests).
   - `src/providers.ts`: completion, hover, symbols, definition, diagnostics. `src/extension.ts` registers them.
-  - `src/php/`: Docker Compose detection: offers to set `twigIntellisense.phpCommand` when a Compose service mounts the project.
+  - `src/php/`: Docker Compose detection: offers to set `twigIntellisense.phpCommand` when a Compose service mounts the project. `phpTypes.ts` implements `PhpTypes` with VS Code's `vscode.execute…Provider` commands (workspace symbols, document symbols, hovers), answered by Intelephense; `declarations.ts` parses Intelephense's hover markdown.
   - `src/twigCsFixer/`: runs the project's `vendor/bin/twig-cs-fixer` on open/save (trusted workspaces only) and parses its `github` report. The e2e tests use a PHP stub in `test/fixtures/workspace/vendor/bin/`.
   - HTML/CSS/JS features come from VS Code's built-in HTML extension: `htmlLanguageParticipants` in `package.json`, and `extension.ts` activates that extension for Twig files.
-  - PHP knowledge (types, class members) will come from Intelephense through VS Code's `vscode.execute…Provider` commands, not from our own PHP parser.
+  - PHP knowledge (types, class members) comes from Intelephense through VS Code's `vscode.execute…Provider` commands, not from our own PHP parser. Intelephense is not an `extensionDependencies` entry: that would force-install it and block activation without it; features are off when no PHP extension answers.
   - `syntaxes/`, `language-configuration.json`: TextMate grammar and editor rules.
 
 ## Commands (from `packages/client` unless noted; `pnpm test` also works from the repo root)
 - `pnpm test`: type check, unit tests (`src/**/*.test.ts`, run by Node directly) and TextMate grammar snapshot tests (`test/grammar/*.twig`). After an intended grammar change, run `pnpm test:update` and review the `.snap` diff.
 - `pnpm build` / `pnpm watch`: bundle the extension into `dist/`.
-- `pnpm test:e2e` (repo root): checks editor behaviour in a real VS Code opened on `test/fixtures/workspace` (Enter rules, auto-closing, emmet, HTML/CSS and Twig features), **in Docker** on a virtual display (`xvfb`): no window opens on your desktop. Downloads VS Code for Linux into the `twig-intellisense-vscode` Docker volume on first run. Always run e2e tests this way; never launch VS Code test instances on the host, including one-off checks.
+- `pnpm test:e2e` (repo root): checks editor behaviour in a real VS Code opened on `test/fixtures/workspace` (Enter rules, auto-closing, emmet, HTML/CSS and Twig features), **in Docker** on a virtual display (`xvfb`): no window opens on your desktop. Downloads VS Code for Linux into the `twig-intellisense-vscode` Docker volume on first run. Always run e2e tests this way; never launch VS Code test instances on the host, including one-off checks. The runner installs a pinned Intelephense into `.vscode-test/extensions` (its own extensions folder: no user extensions); after bumping the pin in `test/e2e/run.js`, check the hover samples in `src/php/declarations.test.ts`.
 - `pnpm test:e2e:local` (repo root; `pnpm test:e2e` in `packages/client`): the same tests in a VS Code window on the host, for debugging only. It takes the focus; tests that type keystrokes are skipped without it. CI uses it under `xvfb-run`.
 - F5 in VS Code (`Run Extension`) to try the extension by hand.
 - `test/php/Dockerfile`: the real PHP tools (Twig-CS-Fixer), to check their actual output when PHP is not installed: `docker build -t twig-intellisense-php test/php`, then `docker run --rm -v "$PWD/test/fixtures/workspace:/app" twig-intellisense-php twig-cs-fixer lint --debug --report=github templates`.

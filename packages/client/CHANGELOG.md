@@ -13,5 +13,6 @@ All notable changes to this extension are documented here. The format follows [K
 - Hover documentation for Twig tags, filters, functions and tests.
 - Syntax diagnostics: unclosed `{{`, `{%` or `{#`, missing or unexpected end tags.
 - Twig-CS-Fixer diagnostics on open and save, when `vendor/bin/twig-cs-fixer` exists in a trusted workspace (`twigIntellisense.twigCsFixer.enable`, `twigIntellisense.phpCommand`, which can run PHP in Docker; offered automatically when a Docker Compose service runs the project's PHP).
+- Typed variables with `{% types %}` (Twig 3.13+): completion after `.` of public properties, getters by their Twig name and methods; hover and go to definition of the PHP member. Types follow attribute chains, `{% set %}` and `{% for %}`. Uses Intelephense (recommended, not required) through VS Code's symbol and hover commands.
 - Outline of blocks and macros.
 - Go to definition for templates in `extends`, `include`, `embed`, `use`, `import`, `from` and `include()`/`source()`, and from a block to the block it overrides.
