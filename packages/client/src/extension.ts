@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { offerDockerPhp } from './php/offerDocker.ts';
 import { watchTwigCsFixer } from './twigCsFixer/diagnostics.ts';
 import { completionProvider, definitionProvider, hoverProvider, symbolProvider, watchDiagnostics } from './providers.ts';
 
@@ -16,4 +17,5 @@ export function activate(context: vscode.ExtensionContext): void {
   );
   watchDiagnostics(context);
   watchTwigCsFixer(context);
+  offerDockerPhp(context);
 }

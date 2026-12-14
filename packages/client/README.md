@@ -23,6 +23,12 @@ Twig support for VS Code that **keeps everything you get in HTML files**: Emmet,
 
 Tools from your project (Twig-CS-Fixer) run with the `php` of your machine by default. If your project's PHP runs in Docker, tell the extension how to reach it with the `twigIntellisense.phpCommand` setting: the program and arguments that start PHP, as a list.
 
+### Automatic setup
+
+When you open a Twig file in a trusted project with a `composer.json` and a Compose file (`compose.yaml`, `docker-compose.yml`…) at its root, the extension reads `docker compose config` and looks for the services that mount the project. It asks the running ones which has PHP, whatever its name (`php`, `app`, `fpm`…); if none is running, it falls back to a service with "php" in its name or image. If it finds one, it offers to write the setting for you, with the right service and working directory, in `.vscode/settings.json`. Choose *Don't Ask Again* to keep using your machine's PHP.
+
+If it finds nothing, or several possible services, set it by hand as follows.
+
 ### 1. Find your PHP service and its working directory
 
 In a terminal, at the root of the project:

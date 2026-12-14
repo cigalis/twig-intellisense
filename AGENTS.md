@@ -13,6 +13,7 @@ This is an open-source project: **everything is written in English**: code, iden
 - `packages/client`: the VS Code extension. Twig features are VS Code providers written in TypeScript, bundled by esbuild into `dist/extension.js` (no separate language server).
   - `src/twig/`: editor-independent Twig code, unit tested: `lexer.ts` (regions), `structure.ts` (tag pairing, syntax problems), `context.ts` (what the cursor is on), `core.ts` (built-in tags, filters, functions, tests).
   - `src/providers.ts`: completion, hover, symbols, definition, diagnostics. `src/extension.ts` registers them.
+  - `src/php/`: Docker Compose detection: offers to set `twigIntellisense.phpCommand` when a Compose service mounts the project.
   - `src/twigCsFixer/`: runs the project's `vendor/bin/twig-cs-fixer` on open/save (trusted workspaces only) and parses its `github` report. The e2e tests use a PHP stub in `test/fixtures/workspace/vendor/bin/`.
   - HTML/CSS/JS features come from VS Code's built-in HTML extension: `htmlLanguageParticipants` in `package.json`, and `extension.ts` activates that extension for Twig files.
   - PHP knowledge (types, class members) will come from Intelephense through VS Code's `vscode.execute…Provider` commands, not from our own PHP parser.
