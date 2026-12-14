@@ -1,7 +1,7 @@
 # Allowlist: ship only what the extension needs at runtime.
 **
 !package.json
-!extension.js
+!dist/extension.js
 !language-configuration.json
 !syntaxes/**
 !README.md

@@ -9,3 +9,8 @@ All notable changes to this extension are documented here. The format follows [K
 - Enter between HTML tags or Twig block tags indents the cursor; `{{`, `{%` and `{#` auto-close.
 - Emmet in Twig files.
 - HTML/CSS/JavaScript features from VS Code's built-in HTML language server: completion, hover, tag auto-closing, linked editing, folding and formatting.
+- Completion of Twig tags (paired tags insert their end tag, and the end tag of the open block comes first), filters, functions and tests, with documentation.
+- Hover documentation for Twig tags, filters, functions and tests.
+- Syntax diagnostics: unclosed `{{`, `{%` or `{#`, missing or unexpected end tags.
+- Outline of blocks and macros.
+- Go to definition for templates in `extends`, `include`, `embed`, `use`, `import`, `from` and `include()`/`source()`, and from a block to the block it overrides.

@@ -2,7 +2,7 @@
 
 Twig support for VS Code that **keeps everything you get in HTML files**: Emmet, HTML/CSS/JavaScript completion, tag auto-closing, smart Enter between tags. It adds Twig on top instead of replacing HTML.
 
-> Early preview. HTML ergonomics and Twig highlighting are here; Twig- and Symfony-aware IntelliSense is on the roadmap below.
+> Early preview. HTML ergonomics and core Twig IntelliSense are here; Symfony integration and typed variables are on the roadmap below.
 
 ## Features
 
@@ -12,12 +12,16 @@ Twig support for VS Code that **keeps everything you get in HTML files**: Emmet,
 - **Smart Enter**: pressing Enter between `<div>` and `</div>`, or between `{% if %}` and `{% endif %}`, opens an indented line.
 - **Auto-closing**: typing `{{`, `{%` or `{#` inserts the matching ` }}`, ` %}` or ` #}`.
 - **Twig comments**: the comment command uses `{# #}`.
+- **Twig completion**: tags, filters, functions and tests, with their documentation. Paired tags insert their end tag, and `{% end… %}` suggests the tag to close first.
+- **Hover documentation** for Twig tags, filters, functions and tests.
+- **Syntax errors**: unclosed `{{`, `{%`, `{#`, missing or unexpected end tags.
+- **Outline** of blocks and macros.
+- **Go to definition** of templates (`extends`, `include`, `embed`, `use`, `import`, `from`, `include()`, `source()`) found in `templates/` folders, and from a block to the parent block it overrides.
 
 ## Roadmap
 
-- Twig syntax diagnostics, completion for tags, filters, functions and tests, go to definition for `extends`/`include`/`block`.
-- Symfony integration: custom filters, functions and globals from `bin/console debug:twig`, routes in `path()`/`url()`, `@Namespace` templates. Runs only in trusted workspaces.
-- Typed variables: property and getter completion for objects declared with Twig's `{% types %}` tag (Twig 3.13+) or inferred from controllers' `render()` calls.
+- Symfony integration: custom filters, functions and globals from `bin/console debug:twig`, routes in `path()`/`url()`, `@Namespace` templates and custom template paths. Runs only in trusted workspaces.
+- Typed variables: property and getter completion for objects declared with Twig's `{% types %}` tag (Twig 3.13+) or inferred from controllers' `render()` calls, using [Intelephense](https://marketplace.visualstudio.com/items?itemName=bmewburn.vscode-intelephense-client) for PHP.
 
 ## Known limitations
 

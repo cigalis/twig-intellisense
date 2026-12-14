@@ -11,6 +11,10 @@
         "--disable-extension=mblode.twig-language-2",
         "--disable-extension=stanislav.vscode-twig",
         "--disable-extension=rholdos.twig-language-support"
+      ],
+      "preLaunchTask": "build",
+      "outFiles": [
+        "${workspaceFolder}/packages/client/dist/**/*.js"
       ]
     }
   ]

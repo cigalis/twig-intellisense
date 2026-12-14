@@ -1,0 +1,82 @@
+import type { Region } from './lexer.ts';
+import { walk, type Block, type Template } from './structure.ts';
+
+/** What the cursor is on, inside a Twig region. `start` is where the word or string value starts. */
+export type Context =
+  | { kind: 'tag'; start: number; region: Region; hasArguments: boolean }
+  | { kind: 'filter' | 'test' | 'function'; start: number; region: Region }
+  | { kind: 'string'; start: number; end: number; value: string; region: Region; templateReference: boolean };
+
+const TEMPLATE_TAGS = new Set(['extends', 'include', 'embed', 'use', 'import', 'from']);
+
+export function regionAt(template: Template, offset: number): Region | undefined {
+  return template.regions.find((r) => r.kind !== 'comment' && r.contentStart <= offset && offset <= r.contentEnd);
+}
+
+export function contextAt(template: Template, offset: number): Context | undefined {
+  const region = regionAt(template, offset);
+  if (!region) return undefined;
+  const { text } = template;
+  const before = text.slice(region.contentStart, offset);
+
+  const quote = openQuote(before);
+  if (quote) {
+    const start = region.contentStart + quote.index + 1;
+    let end = start;
+    while (end < region.contentEnd && text[end] !== quote.char) end += text[end] === '\\' ? 2 : 1;
+    end = Math.min(end, region.contentEnd);
+    const prefix = text.slice(region.contentStart, start - 1);
+    const templateReference =
+      (region.kind === 'statement' && TEMPLATE_TAGS.has(region.tag)) || /\b(?:include|source)\s*\(\s*$/.test(prefix);
+    return { kind: 'string', start, end, value: text.slice(start, end), region, templateReference };
+  }
+
+  const word = /[a-zA-Z_]\w*$/.exec(before)?.[0] ?? '';
+  const start = offset - word.length;
+  const head = before.slice(0, before.length - word.length);
+  if (region.kind === 'statement' && /^\s*$/.test(head)) {
+    const hasArguments = text.slice(offset, region.contentEnd).trim() !== '';
+    return { kind: 'tag', start, region, hasArguments };
+  }
+  if (/\|\s*$/.test(head)) return { kind: 'filter', start, region };
+  if (/\bis\s+(?:not\s+)?$/.test(head)) return { kind: 'test', start, region };
+  if (/\.\s*$/.test(head) || /\d$/.test(head)) return undefined; // property access or number
+  return { kind: 'function', start, region };
+}
+
+/** Start of the unterminated string literal at the end of `code`, if any. */
+function openQuote(code: string): { char: string; index: number } | undefined {
+  let open: { char: string; index: number } | undefined;
+  for (let i = 0; i < code.length; i++) {
+    const c = code[i];
+    if (open) {
+      if (c === '\\') i++;
+      else if (c === open.char) open = undefined;
+    } else if (c === '"' || c === "'") {
+      open = { char: c, index: i };
+    }
+  }
+  return open;
+}
+
+/** The innermost block whose body contains `offset`. */
+export function openBlockAt(template: Template, offset: number): Block | undefined {
+  let found: Block | undefined;
+  for (const block of walk(template.blocks)) {
+    const end = block.close?.start ?? block.end ?? Infinity;
+    if (block.open.end <= offset && offset <= end) found = block;
+  }
+  return found;
+}
+
+/** Template names referenced by `extends` tags; strings concatenated with `~` are not names. */
+export function parentNames(template: Template): string[] {
+  return template.regions
+    .filter((r) => r.tag === 'extends')
+    .flatMap((r) => {
+      const code = template.text.slice(r.contentStart, r.contentEnd);
+      return [...code.matchAll(/(['"])((?:\\.|(?!\1).)*)\1/g)]
+        .filter((m) => !/~\s*$/.test(code.slice(0, m.index)) && !/^\s*~/.test(code.slice(m.index + m[0].length)))
+        .map((m) => m[2]);
+    });
+}

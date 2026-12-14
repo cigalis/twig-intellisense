@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { contextAt, openBlockAt, parentNames } from './context.ts';
+import { parse } from './structure.ts';
+
+/** Parses `text` with a `|` cursor marker and returns the context at the cursor. */
+function at(source: string) {
+  const offset = source.indexOf('¦');
+  const template = parse(source.replace('¦', ''));
+  const context = contextAt(template, offset);
+  return context && { kind: context.kind, word: template.text.slice(context.start, offset), ...pick(context) };
+}
+
+function pick(context: NonNullable<ReturnType<typeof contextAt>>) {
+  if (context.kind === 'tag') return { hasArguments: context.hasArguments };
+  if (context.kind === 'string') return { value: context.value, templateReference: context.templateReference };
+  return {};
+}
+
+test('detects tag names', () => {
+  assert.deepEqual(at('{% i¦ %}'), { kind: 'tag', word: 'i', hasArguments: false });
+  assert.deepEqual(at('{%- ¦ -%}'), { kind: 'tag', word: '', hasArguments: false });
+  assert.deepEqual(at('{% fo¦ item in items %}'), { kind: 'tag', word: 'fo', hasArguments: true });
+});
+
+test('detects filters, tests and functions', () => {
+  assert.deepEqual(at('{{ name|up¦ }}'), { kind: 'filter', word: 'up' });
+  assert.deepEqual(at('{{ name | ¦ }}'), { kind: 'filter', word: '' });
+  assert.deepEqual(at('{% if x is not e¦ %}'), { kind: 'test', word: 'e' });
+  assert.deepEqual(at('{{ ra¦ }}'), { kind: 'function', word: 'ra' });
+  assert.deepEqual(at('{% if a and ra¦ %}'), { kind: 'function', word: 'ra' });
+});
+
+test('ignores property access, comments and HTML', () => {
+  assert.equal(at('{{ user.na¦ }}'), undefined);
+  assert.equal(at('{# na¦ #}'), undefined);
+  assert.equal(at('<p>na¦</p>'), undefined);
+});
+
+test('detects strings and template references', () => {
+  assert.deepEqual(at("{% extends 'ba¦se.html.twig' %}"), { kind: 'string', word: 'ba', value: 'base.html.twig', templateReference: true });
+  assert.deepEqual(at('{{ include("part¦ials/x.html.twig") }}'), { kind: 'string', word: 'part', value: 'partials/x.html.twig', templateReference: true });
+  assert.deepEqual(at("{{ 'hel¦lo'|trans }}"), { kind: 'string', word: 'hel', value: 'hello', templateReference: false });
+});
+
+test('finds the innermost open block', () => {
+  const text = '{% block a %}{% if x %}¦{% endif %}{% endblock %}';
+  const block = openBlockAt(parse(text.replace('¦', '')), text.indexOf('¦'));
+  assert.equal(block?.tag, 'if');
+  const unclosed = '{% for x in y %}{% if x %}{% endif %}¦';
+  assert.equal(openBlockAt(parse(unclosed.replace('¦', '')), unclosed.indexOf('¦'))?.tag, 'for');
+  // `endif` also ends the unclosed `for` inside it.
+  const cut = '{% block b %}{% if a %}{% for x in y %}{% endif %}¦';
+  assert.equal(openBlockAt(parse(cut.replace('¦', '')), cut.indexOf('¦'))?.tag, 'block');
+});
+
+test('reads parent template names', () => {
+  assert.deepEqual(parentNames(parse(`{% extends "base.html.twig" %}`)), ['base.html.twig']);
+  assert.deepEqual(parentNames(parse(`{% extends ajax ? 'ajax.html.twig' : 'base.html.twig' %}`)), ['ajax.html.twig', 'base.html.twig']);
+  assert.deepEqual(parentNames(parse(`{% extends base ~ '.html.twig' %}`)), []);
+});

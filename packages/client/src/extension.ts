@@ -1,0 +1,17 @@
+import * as vscode from 'vscode';
+import { completionProvider, definitionProvider, hoverProvider, symbolProvider, watchDiagnostics } from './providers.ts';
+
+export function activate(context: vscode.ExtensionContext): void {
+  // The built-in HTML extension only activates on HTML/Handlebars files; start it for Twig too,
+  // so the `htmlLanguageParticipants` contribution makes its server handle `twig` documents.
+  void vscode.extensions.getExtension('vscode.html-language-features')?.activate();
+
+  const twig: vscode.DocumentSelector = { language: 'twig' };
+  context.subscriptions.push(
+    vscode.languages.registerCompletionItemProvider(twig, completionProvider, ' ', '|'),
+    vscode.languages.registerHoverProvider(twig, hoverProvider),
+    vscode.languages.registerDocumentSymbolProvider(twig, symbolProvider),
+    vscode.languages.registerDefinitionProvider(twig, definitionProvider),
+  );
+  watchDiagnostics(context);
+}

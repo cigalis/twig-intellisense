@@ -32,7 +32,7 @@
       "description": "Symfony introspection (bin/console) only runs in trusted workspaces."
     }
   },
-  "main": "./extension.js",
+  "main": "./dist/extension.js",
   "activationEvents": [
     "onLanguage:twig"
   ],
@@ -79,16 +79,24 @@
     }
   },
   "scripts": {
-    "test": "vscode-tmgrammar-snap -s text.html.twig -g node_modules/tm-grammars/grammars/html.json -g node_modules/tm-grammars/grammars/css.json -g node_modules/tm-grammars/grammars/javascript.json -g syntaxes/twig.tmLanguage.json \"test/grammar/*.twig\"",
+    "test": "pnpm typecheck && pnpm test:unit && vscode-tmgrammar-snap -s text.html.twig -g node_modules/tm-grammars/grammars/html.json -g node_modules/tm-grammars/grammars/css.json -g node_modules/tm-grammars/grammars/javascript.json -g syntaxes/twig.tmLanguage.json \"test/grammar/*.twig\"",
     "test:update": "vscode-tmgrammar-snap -s text.html.twig -g node_modules/tm-grammars/grammars/html.json -g node_modules/tm-grammars/grammars/css.json -g node_modules/tm-grammars/grammars/javascript.json -g syntaxes/twig.tmLanguage.json --updateSnapshot \"test/grammar/*.twig\"",
-    "test:e2e": "node test/e2e/run.js",
-    "package": "vsce package --no-dependencies"
+    "test:e2e": "pnpm build && node test/e2e/run.js",
+    "package": "pnpm build --minify && vsce package --no-dependencies",
+    "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --platform=node --format=cjs --target=node20 --external:vscode --sourcemap",
+    "watch": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --platform=node --format=cjs --target=node20 --external:vscode --sourcemap --watch",
+    "typecheck": "tsc",
+    "test:unit": "node --test --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \"src/**/*.test.ts\""
   },
   "devDependencies": {
+    "@types/node": "^20.19.43",
+    "@types/vscode": "1.90.0",
     "@vscode/test-electron": "^3.1.0",
     "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
     "ovsx": "^1.5.0",
     "tm-grammars": "^1.32.22",
+    "typescript": "^7.0.2",
     "vscode-tmgrammar-test": "^0.1.3"
   },
   "icon": "icon.png"

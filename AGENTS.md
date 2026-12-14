@@ -10,12 +10,17 @@ This is an open-source project: **everything is written in English**: code, iden
 - No co-authors: never add `Co-Authored-By:` trailers or any AI attribution to commits or pull requests.
 
 ## Layout
-- `packages/client`: VS Code extension (language contribution, TextMate grammar, language configuration).
-  HTML/CSS/JS features come from VS Code's built-in HTML extension: `htmlLanguageParticipants` in `package.json` plus `extension.js`, which activates that extension for Twig files.
+- `packages/client`: the VS Code extension. Twig features are VS Code providers written in TypeScript, bundled by esbuild into `dist/extension.js` (no separate language server).
+  - `src/twig/`: editor-independent Twig code, unit tested: `lexer.ts` (regions), `structure.ts` (tag pairing, syntax problems), `context.ts` (what the cursor is on), `core.ts` (built-in tags, filters, functions, tests).
+  - `src/providers.ts`: completion, hover, symbols, definition, diagnostics. `src/extension.ts` registers them.
+  - HTML/CSS/JS features come from VS Code's built-in HTML extension: `htmlLanguageParticipants` in `package.json`, and `extension.ts` activates that extension for Twig files.
+  - PHP knowledge (types, class members) will come from Intelephense through VS Code's `vscode.execute…Provider` commands, not from our own PHP parser.
+  - `syntaxes/`, `language-configuration.json`: TextMate grammar and editor rules.
 
 ## Commands (from `packages/client`; `test` and `test:e2e` also work from the repo root)
-- `pnpm test`: TextMate grammar snapshot tests (`test/grammar/*.twig`). After an intended grammar change, run `pnpm test:update` and review the `.snap` diff.
-- `pnpm test:e2e`: editor behaviour in a real VS Code (Enter rules, auto-closing, emmet, HTML/CSS features). Downloads VS Code into `.vscode-test/` on first run. Tests that type keystrokes need the VS Code window to have OS focus; they are reported as skipped otherwise.
+- `pnpm test`: type check, unit tests (`src/**/*.test.ts`, run by Node directly) and TextMate grammar snapshot tests (`test/grammar/*.twig`). After an intended grammar change, run `pnpm test:update` and review the `.snap` diff.
+- `pnpm build` / `pnpm watch`: bundle the extension into `dist/`.
+- `pnpm test:e2e`: builds, then checks editor behaviour in a real VS Code opened on `test/fixtures/workspace` (Enter rules, auto-closing, emmet, HTML/CSS and Twig features). Downloads VS Code into `.vscode-test/` on first run. Tests that type keystrokes need the VS Code window to have OS focus; they are reported as skipped otherwise.
 - F5 in VS Code (`Run Extension`) to try the extension by hand.
 - `pnpm package`: build the `.vsix` (only the files allowed by `.vscodeignore`).
 

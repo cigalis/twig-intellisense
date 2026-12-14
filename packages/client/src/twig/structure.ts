@@ -1,0 +1,106 @@
+import { PAIRED_TAGS } from './core.ts';
+import { lex, type Region } from './lexer.ts';
+
+/** A tag with a body, from its opening tag to its `end…` tag. */
+export interface Block {
+  tag: string;
+  open: Region;
+  /** `else`/`elseif` tags inside this block. */
+  middles: Region[];
+  close?: Region;
+  /** Unclosed block cut short by its parent's end tag: offset of that end tag. */
+  end?: number;
+  /** Name of a `block` or `macro`, with its offset. */
+  name?: string;
+  nameStart?: number;
+  children: Block[];
+}
+
+export interface Problem {
+  start: number;
+  end: number;
+  message: string;
+}
+
+export interface Template {
+  text: string;
+  regions: Region[];
+  blocks: Block[];
+  problems: Problem[];
+}
+
+// Plus the deprecated or removed paired tags still found in older templates.
+const PAIRED = new Set([...PAIRED_TAGS, 'filter', 'spaceless', 'raw']);
+const MIDDLES: Record<string, string[]> = { else: ['if', 'for', 'guard'], elseif: ['if'] };
+const DELIMITERS = { comment: '{#', output: '{{', statement: '{%' } as const;
+
+/** Lexes a template and pairs its tags into a tree of blocks, collecting syntax problems. */
+export function parse(text: string): Template {
+  const regions = lex(text);
+  const problems: Problem[] = [];
+  const roots: Block[] = [];
+  const stack: Block[] = [];
+  const endTags = new Set(regions.filter((r) => r.tag.startsWith('end')).map((r) => r.tag.slice(3)));
+
+  for (const region of regions) {
+    if (!region.closed) {
+      problems.push({ start: region.start, end: region.start + 2, message: `Unclosed "${DELIMITERS[region.kind]}".` });
+    }
+    const { tag } = region;
+    if (!tag) continue;
+
+    if (Object.hasOwn(MIDDLES, tag)) {
+      const top = stack.at(-1);
+      if (top && MIDDLES[tag].includes(top.tag)) top.middles.push(region);
+      else problems.push(at(region, `Unexpected "${tag}" tag.`));
+    } else if (tag.length > 3 && tag.startsWith('end')) {
+      const name = tag.slice(3);
+      const index = stack.findLastIndex((b) => b.tag === name);
+      if (index === -1) {
+        problems.push(at(region, `Unexpected "${tag}" tag: no open "${name}".`));
+        continue;
+      }
+      for (const unclosed of stack.splice(index + 1).reverse()) {
+        unclosed.end = region.start;
+        problems.push(unclosedProblem(unclosed));
+      }
+      stack.pop()!.close = region;
+    } else if (isPaired(region, text, endTags)) {
+      const block: Block = { tag, open: region, middles: [], children: [] };
+      const name = /^\s*([a-zA-Z_]\w*)/.exec(text.slice(region.tagStart + tag.length, region.contentEnd));
+      if (name && (tag === 'block' || tag === 'macro')) {
+        block.name = name[1];
+        block.nameStart = region.tagStart + tag.length + name[0].length - name[1].length;
+      }
+      (stack.at(-1)?.children ?? roots).push(block);
+      stack.push(block);
+    }
+  }
+  for (const unclosed of stack) problems.push(unclosedProblem(unclosed));
+  return { text, regions, blocks: roots, problems };
+}
+
+function isPaired(region: Region, text: string, endTags: Set<string>): boolean {
+  const { tag } = region;
+  const args = text.slice(region.tagStart + tag.length, region.contentEnd);
+  // `{% block title 'Home' %}` and `{% set x = 1 %}` are the short, unpaired forms.
+  if (tag === 'block' || tag === 'set') return /^\s*\w+\s*$/.test(args);
+  if (tag === 'verbatim' || tag === 'raw') return true;
+  return PAIRED.has(tag) || (!tag.startsWith('end') && endTags.has(tag));
+}
+
+function at(region: Region, message: string): Problem {
+  return { start: region.tagStart, end: region.tagStart + region.tag.length, message };
+}
+
+function unclosedProblem(block: Block): Problem {
+  return at(block.open, `"${block.tag}" tag is not closed: missing "end${block.tag}".`);
+}
+
+/** Yields every block of the tree, depth first. */
+export function* walk(blocks: Block[]): Generator<Block> {
+  for (const block of blocks) {
+    yield block;
+    yield* walk(block.children);
+  }
+}

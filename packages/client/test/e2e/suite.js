@@ -45,6 +45,14 @@ async function poll(fn, timeout = 15000) {
   }
 }
 
+const label = (item) => (typeof item.label === 'string' ? item.label : item.label.label);
+
+async function completionItems(editor, triggerCharacter) {
+  const list = await vscode.commands.executeCommand(
+    'vscode.executeCompletionItemProvider', editor.document.uri, editor.selection.active, triggerCharacter);
+  return list.items;
+}
+
 async function completionLabels(editor) {
   const list = await vscode.commands.executeCommand(
     'vscode.executeCompletionItemProvider', editor.document.uri, editor.selection.active);
@@ -164,6 +172,71 @@ const tests = {
     await new Promise((r) => setTimeout(r, 2000)); // let validation publish
     const errors = vscode.languages.getDiagnostics(editor.document.uri);
     assert.deepStrictEqual(errors.map((d) => d.message), []);
+  },
+  async 'Completes Twig tags with their end tag'() {
+    const editor = await editorWith('{%  %}', 3);
+    const items = await completionItems(editor);
+    const item = items.find((i) => label(i) === 'if');
+    assert.ok(item, 'no "if" item');
+    assert.strictEqual(item.insertText.value, 'if $1 %}$0{% endif');
+    assert.ok(items.some((i) => label(i) === 'extends'));
+  },
+  async 'Suggests the end tag of the open block first'() {
+    const editor = await editorWith('{% for x in y %}{% if x %}{% e %}', 30);
+    const end = (await completionItems(editor)).find((i) => i.preselect);
+    assert.strictEqual(end && label(end), 'endif');
+  },
+  async 'Completes filters, tests and functions'() {
+    for (const [content, offset, expected] of [['{{ name| }}', 8, 'upper'], ['{% if a is  %}', 11, 'defined'], ['{{ ra }}', 5, 'range']]) {
+      const editor = await editorWith(content, offset);
+      assert.ok((await completionItems(editor)).some((i) => label(i) === expected), `${expected} missing in ${content}`);
+      await closeAll();
+    }
+  },
+  async 'A typed space only opens tag and test lists'() {
+    const twigLabels = async (content, offset) => {
+      const editor = await editorWith(content, offset);
+      const names = (await completionItems(editor, ' ')).map(label);
+      await closeAll();
+      return names;
+    };
+    assert.ok((await twigLabels('{%  %}', 3)).includes('if'));
+    assert.ok((await twigLabels('{% if a is  %}', 11)).includes('defined'));
+    assert.ok(!(await twigLabels('{% for item  %}', 12)).includes('range'));
+    assert.ok(!(await twigLabels('{{ name  }}', 8)).includes('range'));
+  },
+  async 'Hovers Twig filters'() {
+    const editor = await editorWith('{{ name|upper }}');
+    const hovers = await vscode.commands.executeCommand('vscode.executeHoverProvider', editor.document.uri, new vscode.Position(0, 10));
+    const text = hovers.flatMap((h) => h.contents.map((c) => c.value ?? c)).join('\n');
+    assert.match(text, /Uppercases a string/);
+  },
+  async 'Reports unclosed Twig tags'() {
+    const editor = await editorWith('<div>{% if a %}</div>');
+    await poll(async () => {
+      const messages = vscode.languages.getDiagnostics(editor.document.uri).map((d) => d.message);
+      assert.deepStrictEqual(messages, ['"if" tag is not closed: missing "endif".']);
+    }, 5000);
+  },
+  async 'Outlines blocks and macros'() {
+    const editor = await editorWith('{% block body %}{% if a %}{% block inner %}{% endblock %}{% endif %}{% endblock %}{% macro m() %}{% endmacro %}');
+    const symbols = await vscode.commands.executeCommand('vscode.executeDocumentSymbolProvider', editor.document.uri);
+    const body = symbols.find((s) => s.name === 'body');
+    assert.ok(body, 'no "body" symbol');
+    assert.deepStrictEqual(body.children.map((c) => c.name), ['inner']);
+    assert.ok(symbols.some((s) => s.name === 'm'));
+  },
+  async 'Goes to templates and parent blocks'() {
+    const root = vscode.workspace.workspaceFolders[0].uri;
+    const page = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(root, 'templates/page.html.twig'));
+    await vscode.window.showTextDocument(page);
+    const definitions = async (line, character) => (await vscode.commands.executeCommand(
+      'vscode.executeDefinitionProvider', page.uri, new vscode.Position(line, character)))
+      .map((d) => [vscode.workspace.asRelativePath(d.targetUri ?? d.uri), (d.targetRange ?? d.range).start.line]);
+    assert.deepStrictEqual(await definitions(0, 15), [['templates/layout.html.twig', 0]]);
+    assert.deepStrictEqual(await definitions(3, 20), [['templates/partials/card.html.twig', 0]]);
+    // `body` is not in layout.html.twig: it comes from base.html.twig, two levels up.
+    assert.deepStrictEqual(await definitions(2, 11), [['templates/base.html.twig', 3]]);
   },
 };
 
