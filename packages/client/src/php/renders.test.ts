@@ -28,13 +28,10 @@ class C extends AbstractController {
 }`;
   assert.deepEqual(scan(php), [
     ['user/a.html.twig', 'user', '$user'],
-    ['user/a.html.twig', 'title', undefined], // a string: its start
     ['user/a.html.twig', 'items', 'array_map'],
     ['user/a.html.twig', 'city', 'getCity'],
     ['user/a.html.twig', 'static', 'bar'],
     ['user/a.html.twig', 'created', 'App\\Entity\\Order'],
-    ['user/a.html.twig', 'n', '1'],
-    ['user/a.html.twig', 'nested', undefined],
     ['b.html.twig', 'order', 'order'],
     ['@Admin/c.html.twig', 'x', '$x'],
     ['d.html.twig', 'y', '$y'],
@@ -68,7 +65,6 @@ $this->render('ok.html.twig', [
   assert.deepEqual(scan(php), [
     ['spread.html.twig', 'b', '$b'],
     ['ok.html.twig', 'a', '$a'],
-    ['ok.html.twig', 'b', undefined],
     ['ok.html.twig', 'c', '$c'],
   ]);
 });
@@ -108,9 +104,56 @@ class C {
 }`;
   assert.deepEqual(scan(php), [
     ['a.html.twig', 'user', '$user'],
-    ['a.html.twig', 'admin', 'true'],
     ['a.html.twig', 'user', '$user'],
     ['b.html.twig', 'b', 'b'],
     ['d.html.twig', 'd', '$d'],
   ]);
+});
+
+test('hovers only values whose type is the expression\'s own', () => {
+  const php = `<?php $this->render('a.html.twig', [
+    'address' => $user ? $user->getAddress() : null,
+    'isOwner' => $post->getAuthor() === $this->getUser(),
+    'sum' => $a + $b,
+    'first' => $items[0],
+    'name' => $items[0]->name,
+    'fallback' => $user->getAddress() ?? $default,
+    'order' => new Order($x, [1]),
+    'call' => new Order()->total(),
+    'check' => $a instanceof Foo,
+    'none' => null,
+    'closure' => fn () => $x,
+]);`;
+  assert.deepEqual(scan(php), [
+    ['a.html.twig', 'name', 'name'],
+    ['a.html.twig', 'fallback', 'getAddress'],
+    ['a.html.twig', 'order', 'Order'],
+  ]);
+});
+
+test('reads named arguments', () => {
+  assert.deepEqual(scan(`<?php
+$this->render('a.html.twig', parameters: ['a' => $a]);
+$this->render(view: 'b.html.twig', parameters: ['b' => $b]);
+$this->render(parameters: ['c' => $c], view: 'c.html.twig');
+$twig->render(name: 'd.html.twig', context: ['d' => $d]);
+$this->renderBlock('e.html.twig', block: 'body', parameters: ['e' => $e]);
+$this->render('f.html.twig', response: $response);`), [
+    ['a.html.twig', 'a', '$a'],
+    ['b.html.twig', 'b', '$b'],
+    ['c.html.twig', 'c', '$c'],
+    ['d.html.twig', 'd', '$d'],
+    ['e.html.twig', 'e', '$e'],
+  ]);
+});
+
+test('skips #[Template] methods without a body', () => {
+  const php = `<?php
+abstract class C {
+    #[Template('a.html.twig')]
+    abstract public function a(): array;
+
+    public function other(): array { return ['secret' => $s]; }
+}`;
+  assert.deepEqual(scan(php), []);
 });

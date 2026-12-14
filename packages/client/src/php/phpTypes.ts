@@ -7,9 +7,12 @@ const INTELEPHENSE = 'bmewburn.vscode-intelephense-client';
 const CLASS_KINDS = new Set([vscode.SymbolKind.Class, vscode.SymbolKind.Interface, vscode.SymbolKind.Enum, vscode.SymbolKind.Module]);
 const MEMBER_KINDS = new Set([vscode.SymbolKind.Property, vscode.SymbolKind.Method]);
 const classes = new Map<string, Promise<PhpClass<vscode.Location> | undefined>>();
-const values = new Map<string, Promise<Typed<vscode.Location> | undefined>>();
+// By location object: the project index makes new ones when it rescans a file, so a type never outlives its offset.
+let values = new WeakMap<vscode.Location, Promise<Typed<vscode.Location> | undefined>>();
 
-function cached<T>(cache: Map<string, Promise<T | undefined>>, key: string, load: () => Promise<T | undefined>): Promise<T | undefined> {
+type Cache<K, T> = { get(key: K): Promise<T | undefined> | undefined; set(key: K, value: Promise<T | undefined>): unknown; delete(key: K): unknown };
+
+function cached<K, T>(cache: Cache<K, T>, key: K, load: () => Promise<T | undefined>): Promise<T | undefined> {
   let found = cache.get(key);
   if (!found) {
     const loading = load().catch(() => undefined);
@@ -29,7 +32,8 @@ function cached<T>(cache: Map<string, Promise<T | undefined>>, key: string, load
  */
 export const phpTypes: PhpTypes<vscode.Location> = {
   findClass: (name) => cached(classes, name.toLowerCase(), () => loadClass(name)),
-  typeAt: (location) => cached(values, `${location.uri}#${location.range.start.line}:${location.range.start.character}`, () => loadType(location)),
+  // Without Intelephense, whose hovers we read, do not open the PHP files to ask.
+  typeAt: async (location) => (vscode.extensions.getExtension(INTELEPHENSE) ? cached(values, location, () => loadType(location)) : undefined),
 };
 
 /** Forgets classes and value types when PHP files change. */
@@ -37,7 +41,7 @@ export function watchPhpTypes(context: vscode.ExtensionContext): void {
   const watcher = vscode.workspace.createFileSystemWatcher('**/*.php');
   const clear = () => {
     classes.clear();
-    values.clear();
+    values = new WeakMap();
   };
   context.subscriptions.push(watcher, watcher.onDidChange(clear), watcher.onDidCreate(clear), watcher.onDidDelete(clear));
 }
@@ -46,6 +50,8 @@ const markdownOf = (hovers: vscode.Hover[] = []) => hovers.flatMap((h) => h.cont
 
 /** The type of the PHP expression at `location`, from its hover: a docblock type is relative to the member's class. */
 async function loadType({ uri, range }: vscode.Location): Promise<Typed<vscode.Location> | undefined> {
+  // The index has the offsets of the file on disk: unsaved changes may have moved the value.
+  if (vscode.workspace.textDocuments.some((d) => d.isDirty && d.uri.toString() === uri.toString())) return undefined;
   await vscode.extensions.getExtension(INTELEPHENSE)?.activate();
   const { type, declaredIn } = parseValueHover(markdownOf(await vscode.commands.executeCommand<vscode.Hover[]>('vscode.executeHoverProvider', uri, range.start)));
   return type ? { type, from: declaredIn ? await phpTypes.findClass(declaredIn) : undefined } : undefined;

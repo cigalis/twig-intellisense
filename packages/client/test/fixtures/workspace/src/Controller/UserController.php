@@ -3,6 +3,7 @@
 namespace App\Controller;
 
 use App\Entity\Admin;
+use App\Entity\Order;
 use App\Entity\User;
 use Symfony\Bridge\Twig\Attribute\Template;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -34,6 +35,6 @@ class UserController extends AbstractController
     {
         $home = $user->getAddress();
 
-        return ['address' => $home, 'orders' => $user->getOrders()];
+        return ['address' => $home, 'orders' => $user->getOrders(), 'latest' => new Order('A-1')];
     }
 }

@@ -257,20 +257,27 @@ async function variableTypes<L>(template: Template, offset: number, name: string
   };
   const declared = declaredTypes(template).get(name);
   if (declared) declare(-1, async () => [{ type: declared }]);
+  // A declaration of unknown type: `{% types %}` may document it, outer types are for another value.
+  const unknown = async (): Promise<Typed<L>[]> => (declared ? [{ type: declared }] : []);
 
   for (const region of template.regions) {
     if (region.tag !== 'set' || region.end > offset) continue;
-    const set = /^\s*set\s+([a-zA-Z_]\w*)\s*=([\s\S]*)$/.exec(template.text.slice(region.contentStart, region.contentEnd));
-    const chain = set?.[1] === name && parseChain(set[2]);
+    const set = /^\s*set\s+([a-zA-Z_]\w*)\s*(?:=([\s\S]*))?$/.exec(template.text.slice(region.contentStart, region.contentEnd));
+    if (set?.[1] !== name) continue;
+    const chain = set[2] !== undefined && parseChain(set[2]);
     if (chain) declare(region.start, () => typeOf(template, region.start, chain, php, outer, depth + 1));
+    // A value we cannot read (`users|first`, a `set` block) replaces the variable, unless it is derived from it (`items|slice(1)`).
+    else if (!new RegExp(`^\\s*${name}\\b`).test(set[2] ?? '')) declare(region.start, unknown);
   }
   for (const block of walk(template.blocks)) {
     const end = block.close?.start ?? block.end ?? Infinity;
     if (block.tag !== 'for' || offset < block.open.end || offset > end) continue;
     const open = block.open;
-    const loop = /^\s*for\s+(?:[a-zA-Z_]\w*\s*,\s*)?([a-zA-Z_]\w*)\s+in\s+([\s\S]*)$/.exec(template.text.slice(open.contentStart, open.contentEnd));
-    const chain = loop?.[1] === name && parseChain(loop[2]);
-    if (chain) {
+    const loop = /^\s*for\s+(?:([a-zA-Z_]\w*)\s*,\s*)?([a-zA-Z_]\w*)\s+in\s+([\s\S]*)$/.exec(template.text.slice(open.contentStart, open.contentEnd));
+    if (!loop || (loop[1] !== name && loop[2] !== name)) continue;
+    const chain = loop[2] === name && parseChain(loop[3]);
+    if (!chain) declare(open.start, unknown);
+    else {
       declare(open.start, async () =>
         (await typeOf(template, open.start, chain, php, outer, depth + 1)).flatMap((iterable) => {
           const element = elementOf(iterable.type);
@@ -373,17 +380,25 @@ const MAX_INCLUDE_DEPTH = 5;
  * Variables of a template from outside it: the types of the values its render calls pass (PHP knows them) and, through
  * the templates that include it, the types of their `with` values and (unless `only`) of their own variables.
  */
-export function outerVariables<L>(usage: Usage<L>, php: PhpTypes<L>, trail: string[] = [usage.id]): Outer<L> {
-  return async (name) => {
+export function outerVariables<L>(usage: Usage<L>, php: PhpTypes<L>, trail: string[] = [usage.id], memo = new Map<string, Promise<Typed<L>[]>>()): Outer<L> {
+  // One lookup per template and name: templates included through several paths are not walked again.
+  // shortcut: the first path to reach a template sets how deep its own includers are walked; fine within 5 levels.
+  return (name) => {
+    const key = `${usage.id}\0${name}`;
+    let found = memo.get(key);
+    if (!found) memo.set(key, (found = lookup(name)));
+    return found;
+  };
+  async function lookup(name: string): Promise<Typed<L>[]> {
     const rendered = await Promise.all(usage.rendered(name).map((location) => php.typeAt?.(location)));
     const types = rendered.filter((t) => t !== undefined);
     if (trail.length <= MAX_INCLUDE_DEPTH) {
       for (const { template, include, usage: parent } of await usage.includers()) {
         if (trail.includes(parent.id)) continue;
         const chain = include.variables.has(name) ? include.variables.get(name) : include.only ? undefined : [name];
-        if (chain) types.push(...(await typeOf(template, include.start, chain, php, outerVariables(parent, php, [...trail, parent.id]))));
+        if (chain) types.push(...(await typeOf(template, include.start, chain, php, outerVariables(parent, php, [...trail, parent.id], memo))));
       }
     }
     return unique(types);
-  };
+  }
 }

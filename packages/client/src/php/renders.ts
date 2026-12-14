@@ -26,19 +26,19 @@ export function scanRenders(php: string): RenderedVariable[] {
 
   for (const m of code.matchAll(RENDER_CALL)) {
     const args = argumentsAt(code, m.index + m[0].length - 1);
-    add(stringAt(php, args[0]), args[m[1].startsWith('renderBlock') ? 2 : 1]);
+    add(stringAt(php, argument(code, args, ['view', 'name'], 0)), argument(code, args, ['parameters', 'context'], m[1].startsWith('renderBlock') ? 2 : 1));
   }
   for (const m of code.matchAll(TEMPLATE_ATTRIBUTE)) {
     const open = m.index + m[0].length - 1;
-    const [first] = argumentsAt(code, open);
-    const named = first && /^template\s*:\s*/.exec(code.slice(...first));
-    const template = stringAt(php, named ? [first[0] + named[0].length, first[1]] : first);
+    const template = stringAt(php, argument(code, argumentsAt(code, open), ['template'], 0));
     // The method after the attribute: its returns, not those of its closures.
     const fn = /\bfunction\b[^(]*\(/g;
     fn.lastIndex = open;
     const signature = fn.exec(code);
-    const body = signature && code.indexOf('{', closing(code, signature.index + signature[0].length - 1));
-    if (!signature || body === null || body < 0) continue;
+    const parameters = signature && closing(code, signature.index + signature[0].length - 1);
+    // An abstract or interface method has no body: the next `{` is another method's.
+    const body = parameters && /^[^{;]*\{/.exec(code.slice(parameters)) ? code.indexOf('{', parameters) : -1;
+    if (body < 0) continue;
     const end = closing(code, body);
     for (const r of code.slice(body, end).matchAll(/\breturn\s+/g)) {
       const at = body + r.index;
@@ -123,6 +123,16 @@ function argumentsAt(code: string, open: number): [number, number][] {
   return items;
 }
 
+/** The argument named one of `names`, else the positional one at `index`, without its `name:` label. */
+function argument(code: string, args: [number, number][], names: string[], index: number): [number, number] | undefined {
+  const labeled = args.map(([from, to]) => {
+    const label = /^(\w+)\s*:(?!:)\s*/.exec(code.slice(from, to));
+    return { name: label?.[1], range: [from + (label?.[0].length ?? 0), to] as [number, number] };
+  });
+  const found = labeled.find((a) => a.name && names.includes(a.name)) ?? labeled[index];
+  return found && (!found.name || names.includes(found.name)) ? found.range : undefined;
+}
+
 /** The value of a plain string literal (no interpolation, no concatenation) at `range`. */
 function stringAt(php: string, range: [number, number] | undefined): string | undefined {
   const m = range && /^'([^'\\]*)'$|^"([^"\\$]*)"$/.exec(php.slice(...range));
@@ -142,28 +152,39 @@ function arrayVariables(php: string, code: string, range: [number, number]): { n
   const open = code.indexOf(code[range[0]] === '[' ? '[' : '(', range[0]);
   return argumentsAt(code, open).flatMap(([from, to]) => {
     const key = /^(['"])(\w+)\1\s*=>\s*/.exec(php.slice(from, to));
-    return key ? [{ name: key[2], offset: valueOffset(code, from + key[0].length, to) }] : [];
+    const offset = key ? valueOffset(code, from + key[0].length, to) : undefined;
+    return offset === undefined ? [] : [{ name: key![2], offset }];
   });
 }
 
-/** Where to hover a value: `c` in `$a->b()->c`, `Foo` in `new Foo()`, else the value's start. */
-function valueOffset(code: string, from: number, to: number): number {
-  const created = /^new\s+\\?/.exec(code.slice(from, to));
-  if (created) return from + created[0].length;
+/**
+ * Where to hover a value: `c` in `$a->b()->c`, `Foo` in `new Foo()`, `$a` in `$a ?? $b`. Undefined for literals and
+ * other expressions (`$a ? $b : $c`, `$a === $b`, `$a['key']`): a hover there would give the type of an operand.
+ */
+function valueOffset(code: string, from: number, to: number): number | undefined {
+  const created = /^(new\s+\\?)[\w\\]+\s*/.exec(code.slice(from, to));
+  if (created) {
+    const after = from + created[0].length;
+    const end = code[after] === '(' ? closing(code, after) + 1 : after;
+    return code.slice(end, to).trim() ? undefined : from + created[1].length;
+  }
   const head = /^\$?[a-zA-Z_\\][\w\\]*/.exec(code.slice(from, to));
-  if (!head) return from;
+  if (!head || /^(?:true|false|null)$/i.test(head[0])) return undefined;
   let last = from;
+  let indexed = false;
   let i = from + head[0].length;
   for (;;) {
     while (/\s/.test(code[i] ?? '')) i++;
-    if (i >= to) return last;
+    if (i >= to || code.startsWith('??', i)) return indexed ? undefined : last;
     if (code[i] === '(' || code[i] === '[') {
+      indexed = code[i] === '[';
       i = closing(code, i) + 1;
       continue;
     }
     const member = /^(?:\??->|::)\s*(\$?\w+)/.exec(code.slice(i, to));
-    if (!member) return last;
+    if (!member) return undefined;
     last = i + member[0].length - member[1].length;
+    indexed = false;
     i += member[0].length;
   }
 }

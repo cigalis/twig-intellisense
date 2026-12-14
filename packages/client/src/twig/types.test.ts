@@ -147,6 +147,13 @@ test('types variables from outside the template, after its own declarations', as
   // `{% types %}`, `set` and `for` win over the controllers.
   assert.equal(await typeAt(`{% types {user: '\\\\App\\\\Entity\\\\Order'} %}{{ ¦ }}`, 'user', outer), '\\App\\Entity\\Order');
   assert.equal(await typeAt('{% set user = user.address %}{{ ¦ }}', 'user', outer), '\\App\\Entity\\Address | Address'); // Admin's is relative to its file
+  // A value we cannot read replaces the variable too, unless it is derived from it; `{% types %}` may document it.
+  assert.equal(await typeAt('{% set user = users|first %}{{ ¦ }}', 'user', outer), undefined);
+  assert.equal(await typeAt('{% set user %}x{% endset %}{{ ¦ }}', 'user', outer), undefined);
+  assert.equal(await typeAt('{% for user in users|filter(u => u) %}{{ ¦ }}{% endfor %}', 'user', outer), undefined);
+  assert.equal(await typeAt('{% for user, x in items %}{{ ¦ }}{% endfor %}', 'user', outer), undefined);
+  assert.equal(await typeAt('{% set user = user|default(null) %}{{ ¦ }}', 'user', outer), '\\App\\Entity\\User | \\App\\Entity\\Admin');
+  assert.equal(await typeAt(`{% types {user: '\\\\App\\\\Entity\\\\Order'} %}{% set user = users|first %}{{ ¦ }}`, 'user', outer), '\\App\\Entity\\Order');
 });
 
 test('reads include tags and calls', () => {
@@ -190,4 +197,28 @@ test('passes variable types to included templates', async () => {
   assert.deepEqual(await types('loop', 'user.email'), ['string']);
   // Without PHP types, nothing.
   assert.deepEqual(await typeOf(parse(''), 0, ['user'], php, outerVariables(usages.page, php)), []);
+});
+
+test('walks each including template once per lookup', async () => {
+  // 6 layers, each template included by the 6 templates of the next layer: 6^5 paths, 31 templates.
+  let calls = 0;
+  const usages = new Map<string, Usage<string>>();
+  const usage = (layer: number, i: number): Usage<string> => {
+    const id = `${layer}:${i}`;
+    if (!usages.has(id)) {
+      usages.set(id, {
+        id,
+        rendered: () => [],
+        async includers() {
+          calls++;
+          const template = parse(`{% include 'l${layer}.html.twig' %}`);
+          return layer < 5 ? Array.from({ length: 6 }, (_, j) => ({ template, include: includesOf(template)[0], usage: usage(layer + 1, j) })) : [];
+        },
+      });
+    }
+    return usages.get(id)!;
+  };
+  const typed: PhpTypes<string> = { ...php, typeAt: async () => undefined };
+  assert.deepEqual(await typeOf(parse('{{ x }}'), 3, ['nope'], typed, outerVariables(usage(0, 0), typed)), []);
+  assert.ok(calls <= 31, `${calls} includers() calls`);
 });

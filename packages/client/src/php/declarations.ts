@@ -37,8 +37,8 @@ export function parseValueHover(markdown: string): { type?: string; declaredIn?:
   const header = /^__([\w\\]+?)(::\$?\w+)?__$/m.exec(markdown);
   const owner = header?.[1].replace(/\\\\/g, '\\');
   const tag = (name: string) => new RegExp(`_@${name}_ \`([^\`]+)\``).exec(markdown)?.[1].replace(/\s+(?:\.\.\.)?\$\w+$/, '');
-  const type = tag('return') ?? tag('var') ?? tag('param');
-  if (type) return { type, declaredIn: header?.[2] ? owner : undefined };
+  // A class first: the hover of `new Foo` adds its constructor's section, whose `@return` is `void`.
   if (owner && !header?.[2] && /```php\n(?:<\?php\n)?[\w ]*\b(?:class|interface|enum)\b/.test(markdown)) return { type: `\\${owner}` };
-  return {};
+  const type = tag('return') ?? tag('var') ?? tag('param');
+  return type ? { type, declaredIn: header?.[2] ? owner : undefined } : {};
 }

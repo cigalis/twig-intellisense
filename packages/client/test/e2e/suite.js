@@ -369,6 +369,8 @@ const tests = {
     const address = await open('address.html.twig');
     await has(address, '{{ address.', 'city');
     await has(address, '{{ order.', 'reference');
+    // `new Order(…)`: the class, not its constructor's `void`.
+    await has(address, '{{ latest.', 'reference');
 
     // The partial gets `member` from `include … with`, and the including template's `user`.
     const details = await open('_details.html.twig');

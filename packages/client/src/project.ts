@@ -1,3 +1,4 @@
+import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { scanRenders } from './php/renders.ts';
 import { symfonyFor } from './symfony/console.ts';
@@ -25,11 +26,18 @@ const includers = new Map<string, Template>();
 
 const EXCLUDED = '{**/node_modules/**,**/vendor/**,**/var/**}';
 
-/** PHP files under the folder's `src/`, Twig files out of `vendor/`, `var/` and `node_modules/`. */
+/** The folder's PHP sources: `src/` next to the `bin/` of the Symfony console (`twigIntellisense.symfony.console`). */
+function sourcesOf(folder: vscode.WorkspaceFolder): string {
+  const console = vscode.workspace.getConfiguration('twigIntellisense', folder).get<string>('symfony.console') || 'bin/console';
+  return path.posix.join(console.replace(/\\/g, '/'), '../../src');
+}
+
+/** PHP files under the folder's sources, Twig files out of `vendor/`, `var/` and `node_modules/`. */
 function indexed(uri: vscode.Uri): boolean {
-  if (!vscode.workspace.getWorkspaceFolder(uri)) return false;
+  const folder = vscode.workspace.getWorkspaceFolder(uri);
+  if (!folder) return false;
   const relative = vscode.workspace.asRelativePath(uri, false);
-  if (uri.path.endsWith('.php')) return relative.startsWith('src/');
+  if (uri.path.endsWith('.php')) return relative.startsWith(`${sourcesOf(folder)}/`);
   return uri.path.endsWith('.twig') && !/(?:^|\/)(?:node_modules|vendor|var)\//.test(relative);
 }
 
@@ -40,13 +48,14 @@ const positionAt = (text: string, offset: number) => {
 
 async function scan(uri: vscode.Uri): Promise<void> {
   const key = uri.toString();
-  forget(uri);
   let text: string;
   try {
     text = new TextDecoder().decode(await vscode.workspace.fs.readFile(uri));
   } catch {
+    forget(uri);
     return;
   }
+  forget(uri);
   // Only files that render or include templates: lookups go through all of them.
   if (uri.path.endsWith('.php')) {
     const found = scanRenders(text).map(({ template, name, offset }) => ({ template, name, location: new vscode.Location(uri, positionAt(text, offset)) }));
@@ -74,14 +83,15 @@ export function watchProject(context: vscode.ExtensionContext): void {
     if (!indexed(uri)) return;
     pending.add(uri.toString());
     clearTimeout(timer);
-    timer = setTimeout(() => {
-      pending.forEach((key) => void scan(vscode.Uri.parse(key)));
+    timer = setTimeout(async () => {
+      const keys = [...pending];
       pending.clear();
+      for (const key of keys) await scan(vscode.Uri.parse(key));
     }, 500);
   };
   const scanFolders = async (folders: readonly vscode.WorkspaceFolder[] = []) => {
     for (const folder of folders) {
-      const php = await vscode.workspace.findFiles(new vscode.RelativePattern(folder, 'src/**/*.php'));
+      const php = await vscode.workspace.findFiles(new vscode.RelativePattern(folder, `${sourcesOf(folder)}/**/*.php`));
       const twig = await vscode.workspace.findFiles(new vscode.RelativePattern(folder, '**/*.twig'), new vscode.RelativePattern(folder, EXCLUDED));
       // One file at a time: a background task that never competes with the editor.
       for (const uri of [...php, ...twig].filter(indexed)) await scan(uri);
