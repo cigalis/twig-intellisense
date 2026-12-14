@@ -55,7 +55,8 @@ function openQuote(code: string): { char: string; index: number } | undefined {
     } else if (open) {
       if (c === '\\') i++;
       else if (c === open.char) open = undefined;
-    } else if (c === '"' || c === "'" || c === '#') {
+    } else if (c === '"' || c === "'" || (c === '#' && (i === 0 || /\s/.test(code[i - 1])))) {
+      // `#` starts a comment under the lexer's rule: after whitespace only.
       open = { char: c, index: i };
     }
   }
