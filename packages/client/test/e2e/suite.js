@@ -265,7 +265,7 @@ const tests = {
       assert.ok(names.includes('email'), `no "email" in ${names}`);
       return names;
     }, 60000, 2000);
-    for (const name of ['fullName', 'getFullName', 'admin', 'address', 'orders', 'hasRole']) assert.ok(user.includes(name), `no "${name}"`);
+    for (const name of ['fullName', 'getFullName', 'admin', 'address', 'orders', 'hasRole', 'createdAt', 'updatedAt']) assert.ok(user.includes(name), `no "${name}"`);
     assert.ok(!user.includes('password'), 'private property completed');
     const hasRole = (await vscode.commands.executeCommand('vscode.executeCompletionItemProvider', doc.uri, after('{{ user.'), '.'))
       .items.find((i) => label(i) === 'hasRole');
@@ -279,7 +279,7 @@ const tests = {
     const [definition] = await vscode.commands.executeCommand('vscode.executeDefinitionProvider', doc.uri, after('{{ user.full'));
     assert.deepStrictEqual(
       [vscode.workspace.asRelativePath(definition.targetUri ?? definition.uri), (definition.targetRange ?? definition.range).start.line],
-      ['src/Entity/User.php', 15],
+      ['src/Entity/User.php', 17],
     );
   },
 };

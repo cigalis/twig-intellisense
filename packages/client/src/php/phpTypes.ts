@@ -1,9 +1,10 @@
 import * as vscode from 'vscode';
 import type { PhpClass, PhpMember, PhpTypes } from '../twig/types.ts';
-import { parseImports, parseMemberHover } from './declarations.ts';
+import { parseImports, parseMemberHover, parseParents } from './declarations.ts';
 
 const INTELEPHENSE = 'bmewburn.vscode-intelephense-client';
-const CLASS_KINDS = new Set([vscode.SymbolKind.Class, vscode.SymbolKind.Interface, vscode.SymbolKind.Enum]);
+// Intelephense reports traits as modules.
+const CLASS_KINDS = new Set([vscode.SymbolKind.Class, vscode.SymbolKind.Interface, vscode.SymbolKind.Enum, vscode.SymbolKind.Module]);
 const MEMBER_KINDS = new Set([vscode.SymbolKind.Property, vscode.SymbolKind.Method]);
 const cache = new Map<string, Promise<PhpClass<vscode.Location> | undefined>>();
 
@@ -53,14 +54,13 @@ async function loadClass(name: string): Promise<PhpClass<vscode.Location> | unde
   if (!symbol) return undefined;
 
   const { uri } = symbol.location;
-  const [document, outline] = await Promise.all([
-    vscode.workspace.openTextDocument(uri),
+  const [bytes, outline] = await Promise.all([
+    vscode.workspace.fs.readFile(uri),
     vscode.commands.executeCommand<vscode.DocumentSymbol[]>('vscode.executeDocumentSymbolProvider', uri),
   ]);
   const flat = (list: vscode.DocumentSymbol[] = []): vscode.DocumentSymbol[] => list.flatMap((s) => [s, ...flat(s.children)]);
   const className = fullName(symbol).slice(fullName(symbol).lastIndexOf('\\') + 1);
   const declaration = flat(outline).find((s) => CLASS_KINDS.has(s.kind) && s.name === className);
-  // shortcut: only the class's own members; inherited and trait members need the parents' outlines.
   const members = await Promise.all(
     (declaration?.children ?? []).filter((s) => MEMBER_KINDS.has(s.kind)).map(async (s): Promise<PhpMember<vscode.Location> | undefined> => {
       const hovers = (await vscode.commands.executeCommand<vscode.Hover[]>('vscode.executeHoverProvider', uri, s.selectionRange.start)) ?? [];
@@ -71,5 +71,6 @@ async function loadClass(name: string): Promise<PhpClass<vscode.Location> | unde
       return { name: s.name.replace(/^\$/, ''), kind, type, parameters, documentation, location: new vscode.Location(uri, s.selectionRange) };
     }),
   );
-  return { name: fullName(symbol), imports: parseImports(document.getText()), members: members.filter((m) => m !== undefined) };
+  const text = new TextDecoder().decode(bytes);
+  return { name: fullName(symbol), imports: parseImports(text), parents: parseParents(text, className), members: members.filter((m) => m !== undefined) };
 }

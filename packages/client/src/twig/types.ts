@@ -6,11 +6,13 @@ export interface PhpMember<L = unknown> {
   kind: 'property' | 'method';
   /** PHP type of the property or of the method's return value, as declared (`?Foo`, `Collection<int, Foo>`). */
   type?: string;
-  /** Methods only: whether it takes parameters. */
+  /** Methods only: whether it has a required parameter (Twig calls `getTitle(?string $locale = null)` as `title`). */
   parameters?: boolean;
   /** Markdown that describes the member (signature, docblock). */
   documentation?: string;
   location: L;
+  /** For inherited and trait members: the class that declares it, whose file its type is relative to. */
+  declaredIn?: PhpClass<L>;
 }
 
 export interface PhpClass<L = unknown> {
@@ -18,7 +20,10 @@ export interface PhpClass<L = unknown> {
   name: string;
   /** `use` imports of its file: alias → fully qualified name. */
   imports: Map<string, string>;
+  /** Own members only: those of `parents` are added by `classFor`. */
   members: PhpMember<L>[];
+  /** Parent classes, extended interfaces and used traits, as written in its file. */
+  parents?: string[];
 }
 
 /** PHP knowledge, from the editor (Intelephense) or a fake in tests. */
@@ -132,7 +137,7 @@ const NOT_CLASSES = new Set(
 export function classOf(type: string): string | undefined {
   for (const part of splitTop(type.replace(/^\?/, ''), '|')) {
     const name = part.replace(/<[\s\S]*$/, '');
-    if (/^\\?[a-zA-Z_][\w\\]*$/.test(name) && !NOT_CLASSES.has(name.toLowerCase())) return name;
+    if (/^(?:\\?[a-zA-Z_][\w\\]*|\$this)$/.test(name) && !NOT_CLASSES.has(name.toLowerCase())) return name;
   }
   return undefined;
 }
@@ -158,16 +163,28 @@ function candidates(name: string, from?: PhpClass): string[] {
   return [namespace ? `${namespace}\\${name}` : name, ...(rest.length ? [] : [name])];
 }
 
-/** The class of a type, if PHP knows it. */
-export async function classFor<L>({ type, from }: Typed<L>, php: PhpTypes<L>): Promise<PhpClass<L> | undefined> {
+/** The class of a type, if PHP knows it, with the members of its parents and traits. */
+export async function classFor<L>({ type, from }: Typed<L>, php: PhpTypes<L>, seen = new Set<string>()): Promise<PhpClass<L> | undefined> {
   const name = classOf(type);
   if (!name) return undefined;
-  if (from && /^(?:self|static|\$this)$/i.test(name)) return from;
+  if (/^(?:self|static|\$this)$/i.test(name)) return from;
   for (const candidate of candidates(name, from)) {
     const found = await php.findClass(candidate);
-    if (found) return found;
+    if (found) return seen.has(found.name) ? undefined : withParents(found, php, seen.add(found.name));
   }
   return undefined;
+}
+
+async function withParents<L>(cls: PhpClass<L>, php: PhpTypes<L>, seen: Set<string>): Promise<PhpClass<L>> {
+  if (!cls.parents?.length) return cls;
+  const members = [...cls.members];
+  for (const name of cls.parents) {
+    const parent = await classFor({ type: name, from: cls }, php, seen);
+    for (const m of parent?.members ?? []) {
+      if (!members.some((o) => o.kind === m.kind && o.name === m.name)) members.push(m.declaredIn ? m : { ...m, declaredIn: parent });
+    }
+  }
+  return { ...cls, members };
 }
 
 /** The member `name` resolves to in Twig: a public property, else a method `name()`, `getName()`, `isName()` or `hasName()`. */
@@ -209,7 +226,8 @@ export async function typeOf<L>(template: Template, offset: number, names: strin
     const cls = typed && (await classFor(typed, php));
     const member = cls && findMember(cls, name);
     if (!member?.type) return undefined;
-    typed = { type: member.type, from: cls };
+    // shortcut: `static`/`$this` from a parent or trait resolve to that parent, not the receiver; rare in templates.
+    typed = { type: member.type, from: member.declaredIn ?? cls };
   }
   return typed;
 }

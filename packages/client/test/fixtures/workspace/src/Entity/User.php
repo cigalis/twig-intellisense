@@ -6,6 +6,8 @@ use Doctrine\Common\Collections\Collection;
 
 class User
 {
+    use Timestamps;
+
     public string $email = '';
 
     private string $password = '';

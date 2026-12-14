@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { parse } from './structure.ts';
-import { attributeNames, chainBefore, classOf, declaredTypes, elementOf, findMember, parseChain, typeOf, type PhpClass, type PhpMember, type PhpTypes } from './types.ts';
+import { attributeNames, chainBefore, classFor, classOf, declaredTypes, elementOf, findMember, parseChain, typeOf, type PhpClass, type PhpMember, type PhpTypes } from './types.ts';
 
 const method = (name: string, type?: string, parameters = false): PhpMember<string> => ({ name, kind: 'method', type, parameters, location: name });
 const property = (name: string, type?: string): PhpMember<string> => ({ name, kind: 'property', type, location: name });
@@ -9,7 +9,8 @@ const property = (name: string, type?: string): PhpMember<string> => ({ name, ki
 const CLASSES: PhpClass<string>[] = [
   {
     name: 'App\\Entity\\User',
-    imports: new Map([['Collection', 'Doctrine\\Common\\Collections\\Collection']]),
+    imports: new Map([['Collection', 'Doctrine\\Common\\Collections\\Collection'], ['Base', 'App\\Model\\Base']]),
+    parents: ['Timestamps', 'Base'],
     members: [
       property('email', 'string'),
       method('getFullName', 'string'),
@@ -21,8 +22,15 @@ const CLASSES: PhpClass<string>[] = [
       method('getURLPath', 'string'),
       method('withEmail', 'static', true),
       method('__toString', 'string'),
+      method('setName', '$this', true),
+      method('getManager', '$this|null'),
     ],
   },
+  // `Tag` in Base is App\Model\Tag (its namespace), not App\Entity\Tag (User's).
+  { name: 'App\\Model\\Base', imports: new Map(), parents: ['Base'], members: [method('getTag', 'Tag')] },
+  { name: 'App\\Model\\Tag', imports: new Map(), members: [method('getLabel', 'string')] },
+  { name: 'App\\Entity\\Tag', imports: new Map(), members: [method('getLabel', 'int')] },
+  { name: 'App\\Entity\\Timestamps', imports: new Map(), members: [method('getCreatedAt', '\\DateTime'), method('getFullName', 'int')] },
   { name: 'App\\Entity\\Address', imports: new Map(), members: [method('getCity', 'string')] },
   { name: 'App\\Entity\\Order', imports: new Map(), members: [method('getReference', 'string')] },
 ];
@@ -87,7 +95,7 @@ test('resolves attributes like Twig', () => {
   assert.equal(resolved('password'), undefined);
   assert.deepEqual([...attributeNames(user).keys()], [
     'email', 'fullName', 'getFullName', 'admin', 'isAdmin', 'hasRole', 'address', 'getAddress', 'orders', 'getOrders',
-    'friends', 'getFriends', 'urlPath', 'getURLPath', 'withEmail',
+    'friends', 'getFriends', 'urlPath', 'getURLPath', 'withEmail', 'setName', 'manager', 'getManager',
   ]);
 });
 
@@ -108,4 +116,18 @@ test('types variables from {% types %}, set and for', async () => {
   // The closest declaration wins.
   assert.equal(await typeAt(`${types}{% set user = user.address %}{{ ¦ }}`, 'user.city'), 'string');
   assert.equal(await typeAt(`{% types {items: 'array<\\\\App\\\\Entity\\\\Order>'} %}{% for x in items %}{{ ¦ }}{% endfor %}`, 'x.reference'), 'string');
+});
+
+test('resolves $this, parent and trait members', async () => {
+  const types = `{% types {user: '\\\\App\\\\Entity\\\\User'} %}{{ ¦ }}`;
+  assert.equal(await typeAt(types, 'user.setName.email'), 'string');
+  assert.equal(await typeAt(types, 'user.manager.email'), 'string');
+  assert.equal(await typeAt(types, 'user.tag.label'), 'string');
+  assert.equal(await typeAt(types, 'user.createdAt'), '\\DateTime');
+  assert.equal(await typeAt(types, 'user.fullName'), 'string'); // own members win
+  const user = await classFor({ type: 'App\\Entity\\User' }, php);
+  assert.deepEqual([...attributeNames(user!).keys()].slice(-4), ['createdAt', 'getCreatedAt', 'tag', 'getTag']);
+  assert.equal(await classFor({ type: '$this' }, php), undefined);
+  // Without a PHP extension, nothing is typed.
+  assert.equal(await typeOf(parse(types.replace('¦', '')), 50, ['user', 'email'], { findClass: async () => undefined }), undefined);
 });
