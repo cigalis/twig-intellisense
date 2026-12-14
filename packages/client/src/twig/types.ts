@@ -30,6 +30,8 @@ export interface PhpClass<L = unknown> {
 export interface PhpTypes<L = unknown> {
   /** A class by fully qualified name (no leading `\`), or by short name when `name` has no `\`. */
   findClass(name: string): Promise<PhpClass<L> | undefined>;
+  /** The type of the PHP expression at `location` (a value passed to a template). */
+  typeAt?(location: L): Promise<Typed<L> | undefined>;
 }
 
 /** A type, with the class it was declared in: short class names are relative to that class's file. */
@@ -213,39 +215,54 @@ export function attributeNames<L>(cls: PhpClass<L>): Map<string, PhpMember<L>> {
   return names;
 }
 
+/** Types of the variables a template gets from outside it: from the controllers that render it, the templates that include it. */
+export type Outer<L> = (name: string) => Promise<Typed<L>[]>;
+
 /**
- * Type of the attribute chain `names` at `offset`, e.g. `['user', 'address']`.
- * Variables get their type from `{% types %}`, `{% set x = chain %}` and `{% for x in chain %}`.
+ * Types of the attribute chain `names` at `offset`, e.g. `['user', 'address']`: several when the variable has several origins.
+ * Variables get their type from `{% types %}`, `{% set x = chain %}` and `{% for x in chain %}`, else from `outer`.
  * shortcut: scopes are approximate (a `set` applies to the rest of the template, a `for` variable to its body,
  * macros see the template's variables); enough for typical templates.
  */
-export async function typeOf<L>(template: Template, offset: number, names: string[], php: PhpTypes<L>, depth = 0): Promise<Typed<L> | undefined> {
-  if (depth > 20) return undefined;
-  let typed = await variableType(template, offset, names[0], php, depth);
+export async function typeOf<L>(template: Template, offset: number, names: string[], php: PhpTypes<L>, outer?: Outer<L>, depth = 0): Promise<Typed<L>[]> {
+  if (depth > 20) return [];
+  let types = await variableTypes(template, offset, names[0], php, outer, depth);
   for (const name of names.slice(1)) {
-    const cls = typed && (await classFor(typed, php));
-    const member = cls && findMember(cls, name);
-    if (!member?.type) return undefined;
-    // shortcut: `static`/`$this` from a parent or trait resolve to that parent, not the receiver; rare in templates.
-    typed = { type: member.type, from: member.declaredIn ?? cls };
+    const next: Typed<L>[] = [];
+    for (const typed of types) {
+      const cls = await classFor(typed, php);
+      const member = cls && findMember(cls, name);
+      // shortcut: `static`/`$this` from a parent or trait resolve to that parent, not the receiver; rare in templates.
+      if (member?.type) next.push({ type: member.type, from: member.declaredIn ?? cls });
+    }
+    types = unique(next);
   }
-  return typed;
+  return types;
 }
 
-async function variableType<L>(template: Template, offset: number, name: string, php: PhpTypes<L>, depth: number): Promise<Typed<L> | undefined> {
-  // The declaration closest before `offset` wins: `for` and `set` shadow `{% types %}`.
-  let best: { at: number; type: () => Promise<Typed<L> | undefined> } | undefined;
-  const declare = (at: number, type: () => Promise<Typed<L> | undefined>) => {
-    if (!best || at > best.at) best = { at, type };
+/** Types without duplicates; class names count with the file they are relative to. */
+function unique<L>(types: Typed<L>[]): Typed<L>[] {
+  const keys = new Set<string>();
+  return types.filter(({ type, from }) => {
+    const key = classOf(type) || elementOf(type) ? `${from?.name}:${type}` : type;
+    return !keys.has(key) && keys.add(key);
+  });
+}
+
+async function variableTypes<L>(template: Template, offset: number, name: string, php: PhpTypes<L>, outer: Outer<L> | undefined, depth: number): Promise<Typed<L>[]> {
+  // The declaration closest before `offset` wins: `for` and `set` shadow `{% types %}`. Without one, the variable comes from outside.
+  let best: { at: number; types: () => Promise<Typed<L>[]> } | undefined;
+  const declare = (at: number, types: () => Promise<Typed<L>[]>) => {
+    if (!best || at > best.at) best = { at, types };
   };
   const declared = declaredTypes(template).get(name);
-  if (declared) declare(-1, async () => ({ type: declared }));
+  if (declared) declare(-1, async () => [{ type: declared }]);
 
   for (const region of template.regions) {
     if (region.tag !== 'set' || region.end > offset) continue;
     const set = /^\s*set\s+([a-zA-Z_]\w*)\s*=([\s\S]*)$/.exec(template.text.slice(region.contentStart, region.contentEnd));
     const chain = set?.[1] === name && parseChain(set[2]);
-    if (chain) declare(region.start, () => typeOf(template, region.start, chain, php, depth + 1));
+    if (chain) declare(region.start, () => typeOf(template, region.start, chain, php, outer, depth + 1));
   }
   for (const block of walk(template.blocks)) {
     const end = block.close?.start ?? block.end ?? Infinity;
@@ -254,12 +271,119 @@ async function variableType<L>(template: Template, offset: number, name: string,
     const loop = /^\s*for\s+(?:[a-zA-Z_]\w*\s*,\s*)?([a-zA-Z_]\w*)\s+in\s+([\s\S]*)$/.exec(template.text.slice(open.contentStart, open.contentEnd));
     const chain = loop?.[1] === name && parseChain(loop[2]);
     if (chain) {
-      declare(open.start, async () => {
-        const iterable = await typeOf(template, open.start, chain, php, depth + 1);
-        const element = iterable && elementOf(iterable.type);
-        return element ? { type: element, from: iterable.from } : undefined;
+      declare(open.start, async () =>
+        (await typeOf(template, open.start, chain, php, outer, depth + 1)).flatMap((iterable) => {
+          const element = elementOf(iterable.type);
+          return element ? [{ type: element, from: iterable.from }] : [];
+        }),
+      );
+    }
+  }
+  return best ? best.types() : (outer?.(name) ?? []);
+}
+
+/** An `include` or `embed` tag, or an `include()` call: the templates it includes and the variables it passes them. */
+export interface Include {
+  /** Offset of its region: where the passed values are evaluated. */
+  start: number;
+  names: string[];
+  /** Its `with` hash: variable → attribute chain of the value, or undefined when the value is not one. */
+  variables: Map<string, string[] | undefined>;
+  /** `only` or `with_context = false`: the included template does not see the variables of the including one. */
+  only: boolean;
+}
+
+const maskStrings = (code: string) => code.replace(/(['"])(?:\\[\s\S]|(?!\1)[\s\S])*\1/g, (s) => s[0] + ' '.repeat(s.length - 2) + s[0]);
+const stringsIn = (code: string) => [...code.matchAll(/(['"])((?:\\.|(?!\1).)*)\1/g)].map((m) => m[2]);
+
+/** Comma-separated parts of `code` outside of brackets and strings, trimmed, up to its first unmatched closing bracket. */
+function topParts(code: string): string[] {
+  const masked = maskStrings(code);
+  const parts: string[] = [];
+  let level = 0;
+  let start = 0;
+  for (let i = 0; i <= code.length; i++) {
+    const c = masked[i] ?? '';
+    if (c && '([{'.includes(c)) level++;
+    else if (c && ')]}'.includes(c) && --level < 0) return [...parts, code.slice(start, i).trim()];
+    else if ((c === ',' && level === 0) || i === code.length) {
+      parts.push(code.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  return parts;
+}
+
+/** Variables of the hash literal that starts `code`: `{user: user, 'title': page.title, item}`. */
+function hashVariables(code: string): Map<string, string[] | undefined> {
+  const variables = new Map<string, string[] | undefined>();
+  const hash = /^\s*\{/.exec(code);
+  for (const part of hash ? topParts(code.slice(hash[0].length)) : []) {
+    const m = /^(?:(['"])(\w+)\1|(\w+))\s*(?::\s*([\s\S]*))?$/.exec(part);
+    const name = m && (m[2] ?? m[3]);
+    if (name) variables.set(name, m[4] === undefined ? [name] : parseChain(m[4]));
+  }
+  return variables;
+}
+
+/** The `include`/`embed` tags and `include()` calls of a template. */
+export function includesOf(template: Template): Include[] {
+  const found: Include[] = [];
+  for (const region of template.regions) {
+    if (region.kind === 'comment') continue;
+    const code = template.text.slice(region.contentStart, region.contentEnd);
+    const masked = maskStrings(code);
+    if (region.kind === 'statement' && (region.tag === 'include' || region.tag === 'embed')) {
+      const keyword = /\b(?:with|only|ignore\s+missing)\b/.exec(masked);
+      const hash = /\bwith\b/.exec(masked);
+      found.push({
+        start: region.start,
+        names: stringsIn(code.slice(0, keyword?.index)),
+        variables: hash ? hashVariables(code.slice(hash.index + 4)) : new Map(),
+        only: /\bonly\s*$/.test(masked),
+      });
+      continue;
+    }
+    for (const call of masked.matchAll(/(?<![.\w])include\s*\(/g)) {
+      const args = topParts(code.slice(call.index + call[0].length));
+      found.push({
+        start: region.start,
+        names: stringsIn(args[0] ?? ''),
+        variables: hashVariables(args[1] ?? ''),
+        only: args[2] === 'false' || args.some((a) => /^with_context\s*=\s*false$/.test(a)),
       });
     }
   }
-  return best?.type();
+  return found;
+}
+
+/** How the project uses a template: the editor's index, or a fake in tests. */
+export interface Usage<L> {
+  /** The template's file, to stop at include cycles. */
+  id: string;
+  /** PHP locations of the values that render calls pass to the template for the variable `name`. */
+  rendered(name: string): L[];
+  /** The templates that include or embed this one, with each tag that does. */
+  includers(): Promise<{ template: Template; include: Include; usage: Usage<L> }[]>;
+}
+
+const MAX_INCLUDE_DEPTH = 5;
+
+/**
+ * Variables of a template from outside it: the types of the values its render calls pass (PHP knows them) and, through
+ * the templates that include it, the types of their `with` values and (unless `only`) of their own variables.
+ */
+export function outerVariables<L>(usage: Usage<L>, php: PhpTypes<L>, trail: string[] = [usage.id]): Outer<L> {
+  return async (name) => {
+    const rendered = await Promise.all(usage.rendered(name).map((location) => php.typeAt?.(location)));
+    const types = rendered.filter((t) => t !== undefined);
+    if (trail.length <= MAX_INCLUDE_DEPTH) {
+      for (const { template, include, usage: parent } of await usage.includers()) {
+        if (trail.includes(parent.id)) continue;
+        const chain = include.variables.has(name) ? include.variables.get(name) : include.only ? undefined : [name];
+        if (chain) types.push(...(await typeOf(template, include.start, chain, php, outerVariables(parent, php, [...trail, parent.id]))));
+      }
+    }
+    return unique(types);
+  };
 }

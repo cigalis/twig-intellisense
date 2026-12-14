@@ -6,7 +6,7 @@ import { phpTypes } from './php/phpTypes.ts';
 import { contextAt, openBlockAt, parentNames, regionAt, type Context } from './twig/context.ts';
 import { FILTERS, FUNCTIONS, PAIRED_TAGS, TAGS, TESTS, type Entry } from './twig/core.ts';
 import { parse, walk, type Template } from './twig/structure.ts';
-import { attributeNames, classFor, findMember, typeOf } from './twig/types.ts';
+import { attributeNames, classFor, findMember, typeOf, type Outer, type PhpClass, type PhpMember } from './twig/types.ts';
 
 type StringContext = Extract<Context, { kind: 'string' }>;
 
@@ -46,22 +46,30 @@ const KINDS = {
   function: vscode.CompletionItemKind.Function,
 };
 
-/** The PHP class of the object before `.` in an attribute context, from `{% types %}`, `set` and `for`. */
-async function receiverClass(template: Template, context: Extract<Context, { kind: 'attribute' }>) {
-  const receiver = await typeOf(template, context.start, context.receiver, phpTypes);
-  return receiver && classFor(receiver, phpTypes);
+/** Variables of a document's template from outside it. */
+function outerOf(_document: vscode.TextDocument): Outer<vscode.Location> | undefined {
+  return undefined;
 }
 
-/** The PHP member of the attribute under `position` (`email` in `user.email`), with its range. */
-async function memberAt(document: vscode.TextDocument, position: vscode.Position) {
+/** The PHP classes of the object before `.` in an attribute context (several when its variable has several origins). */
+async function receiverClasses(document: vscode.TextDocument, template: Template, context: Extract<Context, { kind: 'attribute' }>) {
+  const classes = new Map<string, PhpClass<vscode.Location>>();
+  for (const receiver of await typeOf(template, context.start, context.receiver, phpTypes, outerOf(document))) {
+    const cls = await classFor(receiver, phpTypes);
+    if (cls && !classes.has(cls.name)) classes.set(cls.name, cls);
+  }
+  return [...classes.values()];
+}
+
+/** The PHP members of the attribute under `position` (`email` in `user.email`), with its range. */
+async function membersAt(document: vscode.TextDocument, position: vscode.Position) {
   const range = document.getWordRangeAtPosition(position, /[a-zA-Z_]\w*/);
   if (!range) return undefined;
   const template = templateOf(document);
   const context = contextAt(template, document.offsetAt(range.end));
   if (context?.kind !== 'attribute') return undefined;
-  const cls = await receiverClass(template, context);
-  const member = cls && findMember(cls, document.getText(range));
-  return member && { member, range };
+  const members = (await receiverClasses(document, template, context)).map((cls) => findMember(cls, document.getText(range))).filter((m) => m !== undefined);
+  return members.length ? { members, range } : undefined;
 }
 
 export const completionProvider: vscode.CompletionItemProvider = {
@@ -78,9 +86,11 @@ export const completionProvider: vscode.CompletionItemProvider = {
     if (context.kind === 'string') return stringCompletions(document, context, range);
 
     if (context.kind === 'attribute') {
-      const cls = await receiverClass(template, context);
-      if (!cls) return undefined;
-      return [...attributeNames(cls)].map(([name, member]) => {
+      const classes = await receiverClasses(document, template, context);
+      if (!classes.length) return undefined;
+      const names = new Map<string, PhpMember<vscode.Location>>();
+      for (const [name, member] of classes.flatMap((cls) => [...attributeNames(cls)])) if (!names.has(name)) names.set(name, member);
+      return [...names].map(([name, member]) => {
         const isMethod = member.kind === 'method' && name === member.name;
         const item = new vscode.CompletionItem(name, isMethod ? vscode.CompletionItemKind.Method : vscode.CompletionItemKind.Property);
         item.range = range;
@@ -173,11 +183,14 @@ export const hoverProvider: vscode.HoverProvider = {
     const context = contextAt(template, document.offsetAt(range.end));
     if (!context || context.kind === 'string') return undefined;
     if (context.kind === 'attribute') {
-      const found = await memberAt(document, position);
-      return found?.member.documentation ? new vscode.Hover(new vscode.MarkdownString(found.member.documentation), found.range) : undefined;
+      const found = await membersAt(document, position);
+      const documentation = found?.members.map((m) => m.documentation).filter(Boolean).join('\n\n---\n\n');
+      return documentation ? new vscode.Hover(new vscode.MarkdownString(documentation), found!.range) : undefined;
     }
     const word = document.getText(range);
     if (context.kind === 'function' && !/^\s*\(/.test(template.text.slice(document.offsetAt(range.end)))) {
+      const types = await typeOf(template, document.offsetAt(range.start), [word], phpTypes, outerOf(document));
+      if (types.length) return new vscode.Hover(new vscode.MarkdownString().appendCodeblock(types.map((t) => `${t.type} ${word}`).join('\n'), 'php'), range);
       const global = symfonyFor(document.uri)?.twig?.globals.find((g) => g.name === word);
       const value = global?.value ? `: \`${global.value}\`` : '';
       return global && new vscode.Hover(new vscode.MarkdownString(`Twig global \`${global.name}\`${value}`), range);
@@ -229,8 +242,8 @@ export const definitionProvider: vscode.DefinitionProvider = {
     if (block && block.name && block.nameStart !== undefined && offset >= block.nameStart && offset <= block.nameStart + block.name.length) {
       return findParentBlock(template, block.name, new Set([document.uri.toString()]), document.uri);
     }
-    const found = await memberAt(document, position);
-    return found && [{ originSelectionRange: found.range, targetUri: found.member.location.uri, targetRange: found.member.location.range }];
+    const found = await membersAt(document, position);
+    return found?.members.map((m) => ({ originSelectionRange: found.range, targetUri: m.location.uri, targetRange: m.location.range }));
   },
 };
 

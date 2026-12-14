@@ -89,3 +89,17 @@ export function templatePaths(name: string, loaderPaths: Record<string, string[]
   if ((name.startsWith('@') && slash < 0) || !rest) return [];
   return (loaderPaths[namespace] ?? []).map((dir) => path.join(dir, rest));
 }
+
+/** Template names of a file: relative to the loader paths that hold it, else to its last `templates` folder. */
+export function templateNames(file: string, loaderPaths: Record<string, string[]> = {}): string[] {
+  const names = Object.entries(loaderPaths).flatMap(([namespace, dirs]) =>
+    dirs.flatMap((dir) => {
+      const relative = path.relative(dir, file);
+      if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return [];
+      const name = relative.split(path.sep).join('/');
+      return [namespace === '(None)' ? name : `${namespace}/${name}`];
+    }),
+  );
+  const fallback = /^.*[\\/]templates[\\/](.+)$/.exec(file)?.[1].replace(/\\/g, '/');
+  return names.length || !fallback ? names : [fallback];
+}

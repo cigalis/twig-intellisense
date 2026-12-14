@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import * as path from 'node:path';
 import { test } from 'node:test';
 import { FILTERS } from '../twig/core.ts';
-import { mergeEntries, parseDebugRouter, parseDebugTwig, routeParameters, templatePaths } from './debug.ts';
+import { mergeEntries, parseDebugRouter, parseDebugTwig, routeParameters, templateNames, templatePaths } from './debug.ts';
 
 // Real output of Symfony 8.2 / Twig 3.31 (a skeleton with a custom Twig extension, twig.paths, twig.globals and the web profiler), trimmed.
 const fixture = (name: string) => readFileSync(path.join(import.meta.dirname, '../../test/fixtures/symfony', name), 'utf8');
@@ -43,6 +43,20 @@ test('maps template names to loader paths', () => {
   assert.deepEqual(templatePaths('@Admin', twig.loaderPaths), []);
   assert.deepEqual(templatePaths('@Admin/', twig.loaderPaths), []);
   assert.deepEqual(templatePaths('', twig.loaderPaths), []);
+});
+
+test('names template files', () => {
+  assert.deepEqual(templateNames('/home/me/app/templates/blog/show.html.twig', twig.loaderPaths), ['blog/show.html.twig']);
+  assert.deepEqual(templateNames('/home/me/app/lib/admin/templates/dashboard/index.html.twig', twig.loaderPaths), ['@Admin/dashboard/index.html.twig']);
+  assert.deepEqual(templateNames('/home/me/app/vendor/symfony/web-profiler-bundle/Resources/views/Profiler/base.html.twig', twig.loaderPaths), [
+    '@WebProfiler/Profiler/base.html.twig',
+    '@!WebProfiler/Profiler/base.html.twig',
+  ]);
+  // Without Symfony's loader paths, or out of them: relative to the last `templates` folder.
+  assert.deepEqual(templateNames('/home/me/app/templates/templates/a.html.twig'), ['a.html.twig']);
+  assert.deepEqual(templateNames('/home/me/app/themes/templates/blog/a.html.twig', twig.loaderPaths), ['blog/a.html.twig']);
+  assert.deepEqual(templateNames('/home/me/app/blog/a.html.twig'), []);
+  assert.deepEqual(templateNames('Untitled-1'), []);
 });
 
 test('reads routes with their path, methods and parameters', () => {
