@@ -19,6 +19,7 @@ function toDiagnostic(document: vscode.TextDocument, violation: CsViolation): vs
     : document.lineAt(start.line).range;
   const diagnostic = new vscode.Diagnostic(range, violation.message, SEVERITY[violation.level]);
   diagnostic.source = 'twig-cs-fixer';
+  if (violation.rule) diagnostic.code = violation.rule;
   return diagnostic;
 }
 
@@ -41,8 +42,8 @@ export function watchTwigCsFixer(context: vscode.ExtensionContext): void {
 
     const key = document.uri.toString();
     running.get(key)?.kill();
-    // Twig-CS-Fixer has no stdin mode: it lints the saved file (hence no run on dirty documents). `--no-cache` keeps it from writing into the project.
-    const args = ['-d', 'display_errors=stderr', binary, 'lint', '--no-cache', '--report=github', document.uri.fsPath];
+    // Twig-CS-Fixer has no stdin mode: it lints the saved file (hence no run on dirty documents). `--no-cache` keeps it from writing into the project; `--debug` adds rule names.
+    const args = ['-d', 'display_errors=stderr', binary, 'lint', '--no-cache', '--debug', '--report=github', document.uri.fsPath];
     const child = execFile(config.get<string>('phpExecutable') || 'php', args, { cwd: folder.uri.fsPath, timeout: 30_000, maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
       if (running.get(key) !== child) return; // a newer run replaced this one
       running.delete(key);

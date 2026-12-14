@@ -17,6 +17,17 @@ test('parses github annotations', () => {
   ]);
 });
 
+test('reads the rule of real --debug output (Twig-CS-Fixer 4.2)', () => {
+  const output = [
+    '::error file=/app/templates/style.html.twig,line=4,col=6::OperatorSpacing.After:4:6 -- Expecting 0 whitespace after "|"; found 1.',
+    '::error file=/app/templates/a.html.twig::File is invalid: Unexpected -- token.',
+  ].join('\n');
+  assert.deepEqual(parseGithubReport(output), [
+    { level: 'error', line: 4, column: 6, message: 'Expecting 0 whitespace after "|"; found 1.', rule: 'OperatorSpacing.After' },
+    { level: 'error', line: undefined, column: undefined, message: 'File is invalid: Unexpected -- token.' },
+  ]);
+});
+
 test('accepts Windows line endings', () => {
   assert.equal(parseGithubReport('::error file=a.twig,line=1,col=2::Message\r\n')[0].message, 'Message');
 });

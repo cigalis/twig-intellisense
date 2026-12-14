@@ -225,9 +225,9 @@ const tests = {
     await vscode.window.showTextDocument(uri);
     await poll(async () => {
       const problems = vscode.languages.getDiagnostics(uri).filter((d) => d.source === 'twig-cs-fixer');
-      assert.deepStrictEqual(problems.map((d) => [d.severity, d.message, d.range.start.line, d.range.start.character]), [
-        [vscode.DiagnosticSeverity.Error, 'Expecting 1 whitespace: found 0.', 0, 3],
-        [vscode.DiagnosticSeverity.Information, 'Checked page.html.twig.', 0, 0],
+      assert.deepStrictEqual(problems.map((d) => [d.severity, d.message, d.code, d.range.start.line, d.range.start.character]), [
+        [vscode.DiagnosticSeverity.Error, 'Expecting 1 whitespace: found 0.', 'DelimiterSpacing.After', 0, 3],
+        [vscode.DiagnosticSeverity.Information, 'Checked page.html.twig.', undefined, 0, 0],
       ]);
     }, 10000);
   },
