@@ -270,6 +270,20 @@ const tests = {
     });
     assert.strictEqual(route.detail, '/blog/{slug}/{page}');
   },
+  async 'Reruns the console when the project config changes'() {
+    requirePhp();
+    const file = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, 'config/e2e-routes.json');
+    const editor = await editorWith("{{ path('') }}", 9);
+    const hasRoute = async () => (await completionItems(editor, "'")).some((i) => label(i) === 'e2e_added');
+    await poll(async () => assert.ok((await completionItems(editor, "'")).some((i) => label(i) === 'blog_show'), 'no routes yet'));
+    try {
+      await vscode.workspace.fs.writeFile(file, Buffer.from(JSON.stringify({ e2e_added: { path: '/added', method: 'GET' } })));
+      await poll(async () => assert.ok(await hasRoute(), 'the new route did not show up'));
+    } finally {
+      await vscode.workspace.fs.delete(vscode.Uri.joinPath(file, '..'), { recursive: true });
+    }
+    await poll(async () => assert.ok(!(await hasRoute()), 'the removed route is still there'));
+  },
   async 'Goes to @Namespace templates'() {
     requirePhp();
     const editor = await editorWith("{% include '@Admin/dashboard/index.html.twig' %}", 20);

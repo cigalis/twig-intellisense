@@ -6,4 +6,9 @@ if (!$file || ($argv[2] ?? '') !== '--format=json') {
     fwrite(STDERR, 'unexpected arguments: '.implode(' ', $argv));
     exit(2);
 }
-readfile(__DIR__.'/../../symfony/'.$file);
+$output = file_get_contents(__DIR__.'/../../symfony/'.$file);
+// Routes an e2e test adds by writing config/e2e-routes.json, like a project adds routes in config/routes/.
+if ($file === 'debug-router.json' && is_file('config/e2e-routes.json')) {
+    $output = json_encode(json_decode($output, true) + json_decode(file_get_contents('config/e2e-routes.json'), true));
+}
+echo $output;
