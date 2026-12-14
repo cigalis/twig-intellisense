@@ -33,14 +33,14 @@ async function editorWith(content, offset) {
 }
 
 // The built-in HTML language server starts lazily: retry until it answers.
-async function poll(fn, timeout = 15000) {
+async function poll(fn, timeout = 15000, interval = 200) {
   const end = Date.now() + timeout;
   for (;;) {
     try {
       return await fn();
     } catch (e) {
       if (Date.now() > end) throw e;
-      await new Promise((r) => setTimeout(r, 200));
+      await new Promise((r) => setTimeout(r, interval));
     }
   }
 }
@@ -250,6 +250,37 @@ const tests = {
     assert.deepStrictEqual(await definitions(3, 20), [['templates/partials/card.html.twig', 0]]);
     // `body` is not in layout.html.twig: it comes from base.html.twig, two levels up.
     assert.deepStrictEqual(await definitions(2, 11), [['templates/base.html.twig', 3]]);
+  },
+  async 'Completes, hovers and goes to PHP attributes of typed variables (Intelephense)'() {
+    const root = vscode.workspace.workspaceFolders[0].uri;
+    const doc = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(root, 'templates/user.html.twig'));
+    await vscode.window.showTextDocument(doc);
+    const after = (text) => doc.positionAt(doc.getText().indexOf(text) + text.length);
+    const labels = async (text) => (await vscode.commands.executeCommand(
+      'vscode.executeCompletionItemProvider', doc.uri, after(text), '.')).items.map(label);
+
+    // Intelephense indexes the workspace first; requests every 200 ms keep it from indexing.
+    const user = await poll(async () => {
+      const names = await labels('{{ user.');
+      assert.ok(names.includes('email'), `no "email" in ${names}`);
+      return names;
+    }, 60000, 1000);
+    for (const name of ['fullName', 'getFullName', 'admin', 'address', 'orders', 'hasRole']) assert.ok(user.includes(name), `no "${name}"`);
+    assert.ok(!user.includes('password'), 'private property completed');
+    const hasRole = (await vscode.commands.executeCommand('vscode.executeCompletionItemProvider', doc.uri, after('{{ user.'), '.'))
+      .items.find((i) => label(i) === 'hasRole');
+    assert.strictEqual(hasRole.insertText.value, 'hasRole($0)');
+    assert.ok((await labels('{{ user.address.')).includes('city'), 'chained attribute');
+    assert.ok((await labels('{{ order.')).includes('reference'), 'for loop element');
+
+    const hovers = await vscode.commands.executeCommand('vscode.executeHoverProvider', doc.uri, after('{{ user.em'));
+    assert.match(hovers.flatMap((h) => h.contents.map((c) => c.value ?? c)).join('\n'), /public string \$email/);
+
+    const [definition] = await vscode.commands.executeCommand('vscode.executeDefinitionProvider', doc.uri, after('{{ user.full'));
+    assert.deepStrictEqual(
+      [vscode.workspace.asRelativePath(definition.targetUri ?? definition.uri), (definition.targetRange ?? definition.range).start.line],
+      ['src/Entity/User.php', 15],
+    );
   },
 };
 

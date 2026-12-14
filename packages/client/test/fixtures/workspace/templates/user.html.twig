@@ -1,0 +1,6 @@
+{% types {user: '\\App\\Entity\\User'} %}
+<p>{{ user.email }} {{ user.fullName }}</p>
+<p>{{ user.address.city }}</p>
+{% for order in user.orders %}
+  <p>{{ order.reference }}</p>
+{% endfor %}
