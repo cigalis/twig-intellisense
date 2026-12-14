@@ -2,7 +2,7 @@
 
 Twig support for VS Code that **keeps everything you get in HTML files**: Emmet, HTML/CSS/JavaScript completion, tag auto-closing, smart Enter between tags. It adds Twig on top instead of replacing HTML.
 
-> Early preview. HTML ergonomics, core Twig IntelliSense and Symfony integration are here; typed variables are on the roadmap below.
+> Early preview. HTML ergonomics, core Twig IntelliSense, Symfony integration and typed variables are here; controller-inferred types are on the roadmap below.
 
 ## Features
 
@@ -23,6 +23,13 @@ Twig support for VS Code that **keeps everything you get in HTML files**: Emmet,
   - `@Namespace/…` templates and the configured template paths for go to definition, and namespaces in template name completion.
 
   The answer is kept per project, so a new window has it at once; it is refreshed when `composer.lock`, `config/` or `src/**/*.php` change. Problems are logged in the *Twig IntelliSense* output channel.
+- **Typed variables**: for variables declared with Twig's [`{% types %}`](https://twig.symfony.com/doc/3.x/tags/types.html) tag (Twig 3.13+), typing `.` completes what Twig can read on the object: public properties, getters by their Twig name (`fullName` for `getFullName()`, `admin` for `isAdmin()`) and public methods (`hasRole()` for methods with required parameters), including those of parent classes and traits. Hover shows the PHP declaration and *Go to Definition* opens it. Types follow chains (`user.address.city`), `{% set address = user.address %}` and `{% for order in user.orders %}` (element type of `Order[]`, `array<int, Order>`, `iterable<Order>`, `Collection<int, Order>`). PHP knowledge comes from a PHP extension: install [Intelephense](https://marketplace.visualstudio.com/items?itemName=bmewburn.vscode-intelephense-client) (its free features are enough). Without one, these features are simply off.
+
+  ```twig
+  {% types {user: '\\App\\Entity\\User'} %}
+  {{ user.fullName }}
+  {% for order in user.orders %}{{ order.reference }}{% endfor %}
+  ```
 - **Outline** of blocks and macros.
 - **Go to definition** of templates (`extends`, `include`, `embed`, `use`, `import`, `from`, `include()`, `source()`) found in Symfony's template paths or in `templates/` folders, and from a block to the parent block it overrides.
 
@@ -98,13 +105,14 @@ In a [Dev Container](https://code.visualstudio.com/docs/devcontainers/containers
 
 ## Roadmap
 
-- Typed variables: property and getter completion for objects declared with Twig's `{% types %}` tag (Twig 3.13+) or inferred from controllers' `render()` calls, using [Intelephense](https://marketplace.visualstudio.com/items?itemName=bmewburn.vscode-intelephense-client) for PHP.
+- Typed variables inferred from controllers' `render()` calls.
 
 ## Known limitations
 
 - The HTML language server reads Twig as plain text. Markup split across Twig branches (`{% if %}<div a>{% else %}<div b>{% endif %}</div>`) or Twig inside a tag (`<div {{ attrs }}>`) can confuse tag auto-closing and folding.
 - JavaScript inside `<script>` is not validated in Twig files, so no errors are reported there, false or real.
 - Other Twig extensions also define the `twig` language: disable them to avoid conflicts.
+- Typed variables: scopes are approximate: a `{% set %}` applies to the rest of the template, a `for` variable to the loop body. Short class names in docblocks are resolved with the file's `use` imports, then its namespace, then any class with that name. Right after opening a project, Intelephense needs a moment to index it.
 
 ## Contributing
 

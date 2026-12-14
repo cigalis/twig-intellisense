@@ -14,6 +14,7 @@ function at(source: string) {
 function pick(context: NonNullable<ReturnType<typeof contextAt>>) {
   if (context.kind === 'tag') return { hasArguments: context.hasArguments };
   if (context.kind === 'string') return { value: context.value, templateReference: context.templateReference };
+  if (context.kind === 'attribute') return { receiver: context.receiver };
   return {};
 }
 
@@ -31,8 +32,18 @@ test('detects filters, tests and functions', () => {
   assert.deepEqual(at('{% if a and ra¦ %}'), { kind: 'function', word: 'ra' });
 });
 
-test('ignores property access, comments and HTML', () => {
-  assert.equal(at('{{ user.na¦ }}'), undefined);
+test('detects attributes and their receiver chain', () => {
+  assert.deepEqual(at('{{ user.na¦ }}'), { kind: 'attribute', word: 'na', receiver: ['user'] });
+  assert.deepEqual(at('{{ user.address.¦ }}'), { kind: 'attribute', word: '', receiver: ['user', 'address'] });
+  assert.deepEqual(at("{% if user.hasRole('a').¦ %}"), { kind: 'attribute', word: '', receiver: ['user', 'hasRole'] });
+  assert.deepEqual(at('{{ a ~ user . na¦ }}'), { kind: 'attribute', word: 'na', receiver: ['user'] });
+  assert.equal(at('{{ items|first.na¦ }}'), undefined);
+  assert.equal(at('{{ 1.5¦ }}'), undefined);
+  assert.equal(at('{{ 1..¦ }}'), undefined);
+  assert.equal(at("{{ 'a'.¦ }}"), undefined);
+});
+
+test('ignores comments and HTML', () => {
   assert.equal(at('{# na¦ #}'), undefined);
   assert.equal(at('<p>na¦</p>'), undefined);
 });
