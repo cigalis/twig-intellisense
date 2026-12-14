@@ -1,5 +1,5 @@
 import { PAIRED_TAGS } from './core.ts';
-import { lex, type Region } from './lexer.ts';
+import { LEADING_NAME, lex, NAME, type Region } from './lexer.ts';
 
 /** A tag with a body, from its opening tag to its `end…` tag. */
 export interface Block {
@@ -29,9 +29,11 @@ export interface Template {
   problems: Problem[];
 }
 
-// Plus the deprecated or removed paired tags still found in older templates.
+// Plus the deprecated or removed paired tags still found in older templates. Pairing problems are
+// only reported for these: custom tags (from extensions) can have optional or oddly named end tags.
 const PAIRED = new Set([...PAIRED_TAGS, 'filter', 'spaceless', 'raw']);
 const MIDDLES: Record<string, string[]> = { else: ['if', 'for', 'guard'], elseif: ['if'] };
+const ONLY_NAME = new RegExp(`^\\s*${NAME}\\s*$`);
 const DELIMITERS = { comment: '{#', output: '{{', statement: '{%' } as const;
 
 /** Lexes a template and pairs its tags into a tree of blocks, collecting syntax problems. */
@@ -40,7 +42,7 @@ export function parse(text: string): Template {
   const problems: Problem[] = [];
   const roots: Block[] = [];
   const stack: Block[] = [];
-  const endTags = new Set(regions.filter((r) => r.tag.startsWith('end')).map((r) => r.tag.slice(3)));
+  const endTags = new Set(regions.filter((r) => r.tag.startsWith('end')).map((r) => openerOf(r.tag)));
 
   for (const region of regions) {
     if (!region.closed) {
@@ -51,23 +53,23 @@ export function parse(text: string): Template {
 
     if (Object.hasOwn(MIDDLES, tag)) {
       const top = stack.at(-1);
-      if (top && MIDDLES[tag].includes(top.tag)) top.middles.push(region);
+      if (top && (MIDDLES[tag].includes(top.tag) || !PAIRED.has(top.tag))) top.middles.push(region);
       else problems.push(at(region, `Unexpected "${tag}" tag.`));
     } else if (tag.length > 3 && tag.startsWith('end')) {
-      const name = tag.slice(3);
+      const name = openerOf(tag);
       const index = stack.findLastIndex((b) => b.tag === name);
       if (index === -1) {
-        problems.push(at(region, `Unexpected "${tag}" tag: no open "${name}".`));
+        if (PAIRED.has(name)) problems.push(at(region, `Unexpected "${tag}" tag: no open "${name}".`));
         continue;
       }
       for (const unclosed of stack.splice(index + 1).reverse()) {
         unclosed.end = region.start;
-        problems.push(unclosedProblem(unclosed));
+        if (PAIRED.has(unclosed.tag)) problems.push(unclosedProblem(unclosed));
       }
       stack.pop()!.close = region;
     } else if (isPaired(region, text, endTags)) {
       const block: Block = { tag, open: region, middles: [], children: [] };
-      const name = /^\s*([a-zA-Z_]\w*)/.exec(text.slice(region.tagStart + tag.length, region.contentEnd));
+      const name = LEADING_NAME.exec(text.slice(region.tagStart + tag.length, region.contentEnd));
       if (name && (tag === 'block' || tag === 'macro')) {
         block.name = name[1];
         block.nameStart = region.tagStart + tag.length + name[0].length - name[1].length;
@@ -76,7 +78,7 @@ export function parse(text: string): Template {
       stack.push(block);
     }
   }
-  for (const unclosed of stack) problems.push(unclosedProblem(unclosed));
+  for (const unclosed of stack) if (PAIRED.has(unclosed.tag)) problems.push(unclosedProblem(unclosed));
   return { text, regions, blocks: roots, problems };
 }
 
@@ -84,9 +86,16 @@ function isPaired(region: Region, text: string, endTags: Set<string>): boolean {
   const { tag } = region;
   const args = text.slice(region.tagStart + tag.length, region.contentEnd);
   // `{% block title 'Home' %}` and `{% set x = 1 %}` are the short, unpaired forms.
-  if (tag === 'block' || tag === 'set') return /^\s*\w+\s*$/.test(args);
+  if (tag === 'block' || tag === 'set') return ONLY_NAME.test(args);
   if (tag === 'verbatim' || tag === 'raw') return true;
+  // Symfony's `{% trans with {…} from 'domain' %}…{% endtrans %}` vs Drupal's short `{% trans 'Hello' %}`.
+  if (tag === 'trans') return /^\s*(?:(?:count|with|from|into)\b|$)/.test(args);
   return PAIRED.has(tag) || (!tag.startsWith('end') && endTags.has(tag));
+}
+
+/** `endif` closes `if`; Shopware's `end_sw_macro_function` closes `sw_macro_function`. */
+function openerOf(endTag: string): string {
+  return endTag.slice(endTag[3] === '_' ? 4 : 3);
 }
 
 function at(region: Region, message: string): Problem {

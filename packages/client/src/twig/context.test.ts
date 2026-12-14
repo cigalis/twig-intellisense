@@ -37,6 +37,13 @@ test('ignores property access, comments and HTML', () => {
   assert.equal(at('<p>na¦</p>'), undefined);
 });
 
+test('skips inline comments', () => {
+  assert.equal(at("{% props\n  # it's a fl¦ag\n  a = 1 %}"), undefined);
+  assert.deepEqual(at("{% props\n  # it's a flag\n  a = ra¦ %}"), { kind: 'function', word: 'ra' });
+  // Like the lexer, a `#` right after code is not a comment.
+  assert.deepEqual(at('{{ a#b|up¦ }}'), { kind: 'filter', word: 'up' });
+});
+
 test('detects strings and template references', () => {
   assert.deepEqual(at("{% extends 'ba¦se.html.twig' %}"), { kind: 'string', word: 'ba', value: 'base.html.twig', templateReference: true });
   assert.deepEqual(at('{{ include("part¦ials/x.html.twig") }}'), { kind: 'string', word: 'part', value: 'partials/x.html.twig', templateReference: true });

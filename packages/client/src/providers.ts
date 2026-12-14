@@ -75,7 +75,9 @@ export const completionProvider: vscode.CompletionItemProvider = {
     if (context.kind === 'tag') {
       const open = openBlockAt(template, context.region.start);
       if (open) {
-        const end = new vscode.CompletionItem(`end${open.tag}`, vscode.CompletionItemKind.Keyword);
+        // Shopware closes `sw_macro_function` with `end_sw_macro_function`: reuse the spelling the document has.
+        const endTag = template.regions.some((r) => r.tag === `end_${open.tag}`) ? `end_${open.tag}` : `end${open.tag}`;
+        const end = new vscode.CompletionItem(endTag, vscode.CompletionItemKind.Keyword);
         end.range = range;
         end.detail = `Closes the "${open.tag}" tag`;
         end.sortText = '\0';

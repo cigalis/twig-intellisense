@@ -20,6 +20,7 @@ export function contextAt(template: Template, offset: number): Context | undefin
   const before = text.slice(region.contentStart, offset);
 
   const quote = openQuote(before);
+  if (quote?.char === '#') return undefined;
   if (quote) {
     const start = region.contentStart + quote.index + 1;
     let end = start;
@@ -46,15 +47,18 @@ export function contextAt(template: Template, offset: number): Context | undefin
   return { kind: 'function', start, region };
 }
 
-/** Start of the unterminated string literal at the end of `code`, if any. */
+/** Start of the unterminated string literal (or `#` inline comment) at the end of `code`, if any. */
 function openQuote(code: string): { char: string; index: number } | undefined {
   let open: { char: string; index: number } | undefined;
   for (let i = 0; i < code.length; i++) {
     const c = code[i];
-    if (open) {
+    if (open?.char === '#') {
+      if (c === '\n') open = undefined;
+    } else if (open) {
       if (c === '\\') i++;
       else if (c === open.char) open = undefined;
-    } else if (c === '"' || c === "'") {
+    } else if (c === '"' || c === "'" || (c === '#' && (i === 0 || /\s/.test(code[i - 1])))) {
+      // `#` starts a comment under the lexer's rule: after whitespace only.
       open = { char: c, index: i };
     }
   }

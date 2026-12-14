@@ -11,7 +11,7 @@ This is an open-source project: **everything is written in English**: code, iden
 
 ## Layout
 - `packages/client`: the VS Code extension. Twig features are VS Code providers written in TypeScript, bundled by esbuild into `dist/extension.js` (no separate language server).
-  - `src/twig/`: editor-independent Twig code, unit tested: `lexer.ts` (regions), `structure.ts` (tag pairing, syntax problems), `context.ts` (what the cursor is on), `core.ts` (built-in tags, filters, functions, tests).
+  - `src/twig/`: editor-independent Twig code, unit tested: `lexer.ts` (regions), `structure.ts` (tag pairing, syntax problems; only Twig's own tags get pairing problems, custom tags stay silent: no false errors on valid templates), `context.ts` (what the cursor is on), `core.ts` (built-in tags, filters, functions, tests).
   - `src/providers.ts`: completion, hover, symbols, definition, diagnostics. `src/extension.ts` registers them.
   - `src/php/`: Docker Compose detection: offers to set `twigIntellisense.phpCommand` when a Compose service mounts the project.
   - `src/symfony/`: runs the project's `bin/console debug:twig` and `debug:router` (trusted workspaces only, through `twigIntellisense.phpCommand`), caches the result per folder in `workspaceState` and refreshes it on config/source changes (`console.ts`); providers read the cache with `symfonyFor(uri)` and never wait. `debug.ts` parses the JSON, unit tested with real output in `test/fixtures/symfony/`, which the e2e stub `test/fixtures/workspace/bin/console` prints.
