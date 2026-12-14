@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { watchTwigCsFixer } from './twigCsFixer/diagnostics.ts';
 import { completionProvider, definitionProvider, hoverProvider, symbolProvider, watchDiagnostics } from './providers.ts';
 
 export function activate(context: vscode.ExtensionContext): void {
@@ -14,4 +15,5 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.languages.registerDefinitionProvider(twig, definitionProvider),
   );
   watchDiagnostics(context);
+  watchTwigCsFixer(context);
 }

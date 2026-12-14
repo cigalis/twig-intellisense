@@ -29,7 +29,10 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "Symfony introspection (bin/console) only runs in trusted workspaces."
+      "description": "Twig-CS-Fixer and Symfony introspection (bin/console) run the project's PHP code: only in trusted workspaces.",
+      "restrictedConfigurations": [
+        "twigIntellisense.phpExecutable"
+      ]
     }
   },
   "main": "./dist/extension.js",
@@ -72,6 +75,23 @@
         "autoInsert": true
       }
     ],
+    "configuration": {
+      "title": "Twig IntelliSense",
+      "properties": {
+        "twigIntellisense.phpExecutable": {
+          "type": "string",
+          "default": "php",
+          "scope": "machine-overridable",
+          "description": "The PHP executable used to run the project's tools."
+        },
+        "twigIntellisense.twigCsFixer.enable": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "markdownDescription": "Show [Twig-CS-Fixer](https://github.com/VincentLanglet/Twig-CS-Fixer) problems when `vendor/bin/twig-cs-fixer` exists in the workspace folder. Runs when a Twig file is opened or saved, in trusted workspaces only."
+        }
+      }
+    },
     "configurationDefaults": {
       "emmet.includeLanguages": {
         "twig": "html"

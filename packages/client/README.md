@@ -15,6 +15,7 @@ Twig support for VS Code that **keeps everything you get in HTML files**: Emmet,
 - **Twig completion**: tags, filters, functions and tests, with their documentation. Paired tags insert their end tag, and `{% end… %}` suggests the tag to close first.
 - **Hover documentation** for Twig tags, filters, functions and tests.
 - **Syntax errors**: unclosed `{{`, `{%`, `{#`, missing or unexpected end tags.
+- **[Twig-CS-Fixer](https://github.com/VincentLanglet/Twig-CS-Fixer) problems**: when the workspace folder has `vendor/bin/twig-cs-fixer`, its errors and warnings show when a Twig file is opened or saved, with the project's configuration. Trusted workspaces only; settings `twigIntellisense.twigCsFixer.enable` and `twigIntellisense.phpExecutable`.
 - **Outline** of blocks and macros.
 - **Go to definition** of templates (`extends`, `include`, `embed`, `use`, `import`, `from`, `include()`, `source()`) found in `templates/` folders, and from a block to the parent block it overrides.
 

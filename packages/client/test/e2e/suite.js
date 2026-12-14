@@ -218,6 +218,19 @@ const tests = {
       assert.deepStrictEqual(messages, ['"if" tag is not closed: missing "endif".']);
     }, 5000);
   },
+  async 'Shows Twig-CS-Fixer problems'() {
+    if (require('node:child_process').spawnSync('php', ['-v']).error) throw new Skip('php is not installed');
+    const root = vscode.workspace.workspaceFolders[0].uri;
+    const uri = vscode.Uri.joinPath(root, 'templates/page.html.twig');
+    await vscode.window.showTextDocument(uri);
+    await poll(async () => {
+      const problems = vscode.languages.getDiagnostics(uri).filter((d) => d.source === 'twig-cs-fixer');
+      assert.deepStrictEqual(problems.map((d) => [d.severity, d.message, d.range.start.line, d.range.start.character]), [
+        [vscode.DiagnosticSeverity.Error, 'Expecting 1 whitespace: found 0.', 0, 3],
+        [vscode.DiagnosticSeverity.Information, 'Checked page.html.twig.', 0, 0],
+      ]);
+    }, 10000);
+  },
   async 'Outlines blocks and macros'() {
     const editor = await editorWith('{% block body %}{% if a %}{% block inner %}{% endblock %}{% endif %}{% endblock %}{% macro m() %}{% endmacro %}');
     const symbols = await vscode.commands.executeCommand('vscode.executeDocumentSymbolProvider', editor.document.uri);

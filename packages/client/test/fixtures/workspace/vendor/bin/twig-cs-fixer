@@ -1,0 +1,11 @@
+#!/usr/bin/env php
+<?php
+// Stub of Twig-CS-Fixer for the e2e tests: prints fixed annotations for the linted file.
+if (!in_array('--report=github', $argv, true) || !in_array('--no-cache', $argv, true)) {
+    fwrite(STDERR, 'unexpected arguments: '.implode(' ', $argv));
+    exit(2);
+}
+$file = end($argv);
+echo "::error file=$file,line=1,col=4::Expecting 1 whitespace: found 0.\n";
+echo "::notice file=$file::Checked ".basename($file).".\n";
+exit(1);
