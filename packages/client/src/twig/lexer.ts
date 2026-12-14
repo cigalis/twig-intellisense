@@ -20,6 +20,7 @@ export const NAME = '[a-zA-Z_\\x7f-\\uffff][\\w\\x7f-\\uffff]*';
 export const LEADING_NAME = new RegExp(`^\\s*(${NAME})`);
 const OPEN = /\{([{%#])([-~]?)/g;
 const RAW_TAGS = new Set(['verbatim', 'raw']);
+const NAME_CHAR = /[\w\x7f-\uffff]/;
 
 /** Splits a template into Twig regions, like Twig's own lexer, without failing on errors. */
 export function lex(text: string): Region[] {
@@ -90,8 +91,10 @@ function lexCode(text: string, start: number, contentStart: number, kind: 'outpu
       }
       continue;
     }
-    if (c === '#') {
-      // Inline comment (Twig 3.15): runs to the end of the line, delimiters included.
+    if (c === '#' && (i === contentStart || /\s/.test(text[i - 1]))) {
+      // Inline comment (Twig 3.15): runs to the end of the line, delimiters included. Twig needs no
+      // space before it, but requiring one keeps HTML like `href=#top` in an unclosed region from
+      // swallowing the next tag.
       const eol = text.indexOf('\n', i);
       i = eol === -1 ? text.length : eol;
     } else if (c === '"' || c === "'") {
@@ -126,11 +129,14 @@ function lexCode(text: string, start: number, contentStart: number, kind: 'outpu
   return { kind, start, end, closed, contentStart, contentEnd, tag, tagStart };
 }
 
-/** Offset of the quote closing the string that contains `from`, or -1 if the line ends first. */
+/**
+ * Offset of the quote closing the string that contains `from`, or -1 if the line ends first or the
+ * quote is followed by a name (`it's`, `('home'`): not valid Twig, so the region is being typed.
+ */
 function stringEndOnLine(text: string, from: number, quote: string): number {
   for (let i = from; i < text.length && text[i] !== '\n'; i++) {
     if (text[i] === '\\') i++;
-    else if (text[i] === quote) return i;
+    else if (text[i] === quote) return NAME_CHAR.test(text[i + 1] ?? '') ? -1 : i;
   }
   return -1;
 }

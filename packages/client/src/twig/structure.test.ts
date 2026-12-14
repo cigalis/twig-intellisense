@@ -57,6 +57,12 @@ test('stops an unclosed region at the next one', () => {
   assert.equal(statement.tag, 'if');
 });
 
+test('HTML apostrophes and anchors in an unclosed region do not swallow the next tag', () => {
+  for (const text of ["{{ x\n<p>Don't {% if a %} it's</p>\n{% endif %}", '{{ user.name <a href=#top>{% if a %}\n{% endif %}', `<a title="{{ 'abc" href="{{ path('home') }}">\n{% if a %}{% endif %}`]) {
+    assert.deepEqual(parse(text).problems.map((p) => p.message), ['Unclosed "{{".']);
+  }
+});
+
 test('does not lex verbatim content', () => {
   const text = '{% verbatim %}{{ raw }}{% if %}{% endverbatim %}';
   assert.deepEqual(lex(text).map((r) => r.tag), ['verbatim', 'endverbatim']);
