@@ -99,9 +99,9 @@ export const completionProvider: vscode.CompletionItemProvider = {
 function stringCompletions(document: vscode.TextDocument, context: StringContext, range: vscode.Range): vscode.CompletionItem[] | undefined {
   const symfony = symfonyFor(document.uri);
   if (context.routeReference) {
-    // Replace the whole name, when the list opens in the middle of it.
+    // Replace the whole name, when the list opens in the middle of it; not the code after an unclosed string.
     const end = document.positionAt(context.end);
-    const whole = end.line === range.end.line ? range.with({ end }) : range;
+    const whole = end.line === range.end.line && /^[\w.-]*$/.test(document.getText(range.with({ end }))) ? range.with({ end }) : range;
     return symfony?.routes?.map((route) => {
       const item = new vscode.CompletionItem(route.name, vscode.CompletionItemKind.Value);
       item.range = whole;
