@@ -23,6 +23,7 @@ This is an open-source project: **everything is written in English**: code, iden
 - `pnpm build` / `pnpm watch`: bundle the extension into `dist/`.
 - `pnpm test:e2e`: builds, then checks editor behaviour in a real VS Code opened on `test/fixtures/workspace` (Enter rules, auto-closing, emmet, HTML/CSS and Twig features). Downloads VS Code into `.vscode-test/` on first run. Tests that type keystrokes need the VS Code window to have OS focus; they are reported as skipped otherwise.
 - F5 in VS Code (`Run Extension`) to try the extension by hand.
+- `test/php/Dockerfile`: the real PHP tools (Twig-CS-Fixer), to check their actual output when PHP is not installed: `docker build -t twig-intellisense-php test/php`, then `docker run --rm -v "$PWD/test/fixtures/workspace:/app" twig-intellisense-php twig-cs-fixer lint --debug --report=github templates`.
 - `pnpm package`: build the `.vsix` (only the files allowed by `.vscodeignore`).
 
 ## Release
