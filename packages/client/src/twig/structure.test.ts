@@ -32,6 +32,15 @@ test('region openers inside strings are string content', () => {
   assert.deepEqual(lex(`{{ 'abc {{ x }}\n`).map((r) => r.closed), [false, true]);
 });
 
+test('lexes nested strings in interpolations', () => {
+  const text = '{{ "a #{"b #{c} d"} e" }}{{ "#{x}}" }}{{ y }}';
+  assert.deepEqual(lex(text).map((r) => [r.closed, slice(text, r.start, r.end)]), [
+    [true, '{{ "a #{"b #{c} d"} e" }}'],
+    [true, '{{ "#{x}}" }}'],
+    [true, '{{ y }}'],
+  ]);
+});
+
 test('inline comments run to the end of the line', () => {
   const text = "{% props\n  ## it's open: '{{' %}\n  a = 1,\n%}{{ b }}";
   assert.deepEqual(lex(text).map((r) => [r.closed, slice(text, r.start, r.end)]), [

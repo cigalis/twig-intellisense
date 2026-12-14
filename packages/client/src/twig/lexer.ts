@@ -82,6 +82,12 @@ function lexCode(text: string, start: number, contentStart: number, kind: 'outpu
       } else if (c === '\\') i++;
       else if (c === quote) quote = '';
       else if (c === '\n') multiline = true;
+      else if (quote === '"' && c === '#' && text[i + 1] === '{') {
+        // `"#{ expression }"` interpolation: code (maybe with nested strings) until its `}`.
+        brackets.push('#{');
+        quote = '';
+        i++;
+      }
       continue;
     }
     if (c === '#') {
@@ -91,8 +97,8 @@ function lexCode(text: string, start: number, contentStart: number, kind: 'outpu
     } else if (c === '"' || c === "'") {
       quote = c;
       multiline = false;
-    } else if (c === closer && text[i + 1] === '}' && (closer === '%' || brackets.at(-1) !== '{')) {
-      // `}}` may close a hash literal; `%}` and `}}` after an unclosed `(`/`[` end the region.
+    } else if (c === closer && text[i + 1] === '}' && (closer === '%' || !brackets.at(-1)?.endsWith('{'))) {
+      // `}}` may close a hash or an interpolation; `%}` and `}}` after an unclosed `(`/`[` end the region.
       closed = true;
       contentEnd = /[-~]/.test(text[i - 1] ?? '') && i - 1 >= contentStart ? i - 1 : i;
       end = i + 2;
@@ -104,7 +110,7 @@ function lexCode(text: string, start: number, contentStart: number, kind: 'outpu
     } else if ('([{'.includes(c)) {
       brackets.push(c);
     } else if (')]}'.includes(c)) {
-      brackets.pop();
+      if (brackets.pop() === '#{') quote = '"';
     }
   }
 
