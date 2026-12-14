@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import * as vscode from 'vscode';
 import { symfonyFor } from './symfony/console.ts';
 import { mergeEntries, templatePaths, type Route } from './symfony/debug.ts';
@@ -197,7 +197,7 @@ export const definitionProvider: vscode.DefinitionProvider = {
 export async function findTemplates(name: string, from: vscode.Uri): Promise<vscode.Uri[]> {
   const loaderPaths = symfonyFor(from)?.twig?.loaderPaths;
   // Like Twig's loader: the first existing file wins.
-  const loaded = loaderPaths && templatePaths(name, loaderPaths).find((file) => existsSync(file));
+  const loaded = loaderPaths && templatePaths(name, loaderPaths).find((file) => statSync(file, { throwIfNoEntry: false })?.isFile());
   if (loaded) return [vscode.Uri.file(loaded)];
   if (!name || name.startsWith('@') || /[*?{}[\]]/.test(name)) return [];
   return vscode.workspace.findFiles(`**/templates/${name}`, '{**/node_modules/**,**/vendor/**}', 5);

@@ -86,6 +86,6 @@ export function mergeEntries(core: Entry[], project: Entry[]): Entry[] {
 export function templatePaths(name: string, loaderPaths: Record<string, string[]>): string[] {
   const slash = name.startsWith('@') ? name.indexOf('/') : -1;
   const [namespace, rest] = slash > 0 ? [name.slice(0, slash), name.slice(slash + 1)] : ['(None)', name];
-  if (name.startsWith('@') && slash < 0) return [];
+  if ((name.startsWith('@') && slash < 0) || !rest) return [];
   return (loaderPaths[namespace] ?? []).map((dir) => path.join(dir, rest));
 }

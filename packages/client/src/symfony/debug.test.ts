@@ -41,6 +41,8 @@ test('maps template names to loader paths', () => {
   assert.deepEqual(templatePaths('blog/show.html.twig', twig.loaderPaths), ['/home/me/app/templates/blog/show.html.twig']);
   assert.deepEqual(templatePaths('@Unknown/a.twig', twig.loaderPaths), []);
   assert.deepEqual(templatePaths('@Admin', twig.loaderPaths), []);
+  assert.deepEqual(templatePaths('@Admin/', twig.loaderPaths), []);
+  assert.deepEqual(templatePaths('', twig.loaderPaths), []);
 });
 
 test('reads routes with their path, methods and parameters', () => {
