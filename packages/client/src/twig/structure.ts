@@ -87,6 +87,8 @@ function isPaired(region: Region, text: string, endTags: Set<string>): boolean {
   // `{% block title 'Home' %}` and `{% set x = 1 %}` are the short, unpaired forms.
   if (tag === 'block' || tag === 'set') return /^\s*\w+\s*$/.test(args);
   if (tag === 'verbatim' || tag === 'raw') return true;
+  // Symfony's `{% trans with {…} from 'domain' %}…{% endtrans %}` vs Drupal's short `{% trans 'Hello' %}`.
+  if (tag === 'trans') return /^\s*(?:(?:count|with|from|into)\b|$)/.test(args);
   return PAIRED.has(tag) || (!tag.startsWith('end') && endTags.has(tag));
 }
 

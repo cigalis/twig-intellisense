@@ -72,6 +72,12 @@ test('short block and set forms are not paired', () => {
   assert.deepEqual(blocks.map((b) => b.tag), ['set']);
 });
 
+test('Drupal short trans form is not paired', () => {
+  const { blocks, problems } = parse(`{% trans 'Hi' with {'context': 'c'} %}{% trans with {'%n': 1} from 'app' %}x{% endtrans %}`);
+  assert.deepEqual(problems, []);
+  assert.deepEqual(blocks.map((b) => b.tag), ['trans']);
+});
+
 test('unknown tags are paired only when their end tag exists', () => {
   const { blocks, problems } = parse('{% custom %}{% endcustom %}{% other %}');
   assert.deepEqual(problems, []);
