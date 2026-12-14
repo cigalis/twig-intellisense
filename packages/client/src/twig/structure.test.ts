@@ -24,6 +24,14 @@ test('ignores delimiters inside strings and hash literals', () => {
   ]);
 });
 
+test('region openers inside strings are string content', () => {
+  const text = `{% if s starts with '{{' %}{{ x|replace({'{{ year }}': y, '{%-': '{#'}) }}`;
+  assert.deepEqual(lex(text).map((r) => slice(text, r.start, r.end)), [`{% if s starts with '{{' %}`, text.slice(27)]);
+  // A string still open at the end of its line is being typed: the next region is not swallowed.
+  assert.deepEqual(lex(`{{ 'abc\n{% include 'a' %}`).map((r) => r.tag), ['', 'include']);
+  assert.deepEqual(lex(`{{ 'abc {{ x }}\n`).map((r) => r.closed), [false, true]);
+});
+
 test('stops an unclosed region at the next one', () => {
   const text = '{{ user.name <p>{% if a %}';
   const [output, statement] = lex(text);

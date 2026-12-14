@@ -55,6 +55,7 @@ function lexCode(text: string, start: number, contentStart: number, kind: 'outpu
   const closer = kind === 'output' ? '}' : '%';
   const brackets: string[] = [];
   let quote = '';
+  let multiline = false;
   let i = contentStart;
   let closed = false;
   let contentEnd = text.length;
@@ -63,13 +64,25 @@ function lexCode(text: string, start: number, contentStart: number, kind: 'outpu
   for (; i < text.length; i++) {
     const c = text[i];
     const opensRegion = c === '{' && i + 1 < text.length && '{%#'.includes(text[i + 1]);
-    if (quote && !opensRegion) {
-      if (c === '\\') i++;
+    if (quote) {
+      if (opensRegion) {
+        // `'{{'` is plain string content, but a string still open at the end of its first line is
+        // probably being typed: let the delimiter start a new region.
+        const close = multiline ? -1 : stringEndOnLine(text, i, quote);
+        if (close === -1) {
+          contentEnd = end = i;
+          break;
+        }
+        i = close;
+        quote = '';
+      } else if (c === '\\') i++;
       else if (c === quote) quote = '';
+      else if (c === '\n') multiline = true;
       continue;
     }
     if (c === '"' || c === "'") {
       quote = c;
+      multiline = false;
     } else if (c === closer && text[i + 1] === '}' && (closer === '%' || brackets.at(-1) !== '{')) {
       // `}}` may close a hash literal; `%}` and `}}` after an unclosed `(`/`[` end the region.
       closed = true;
@@ -77,7 +90,7 @@ function lexCode(text: string, start: number, contentStart: number, kind: 'outpu
       end = i + 2;
       break;
     } else if (opensRegion) {
-      // A new region starts (even inside an unterminated string): this one was never closed.
+      // A new region starts: this one was never closed.
       contentEnd = end = i;
       break;
     } else if ('([{'.includes(c)) {
@@ -97,4 +110,13 @@ function lexCode(text: string, start: number, contentStart: number, kind: 'outpu
     }
   }
   return { kind, start, end, closed, contentStart, contentEnd, tag, tagStart };
+}
+
+/** Offset of the quote closing the string that contains `from`, or -1 if the line ends first. */
+function stringEndOnLine(text: string, from: number, quote: string): number {
+  for (let i = from; i < text.length && text[i] !== '\n'; i++) {
+    if (text[i] === '\\') i++;
+    else if (text[i] === quote) return i;
+  }
+  return -1;
 }
