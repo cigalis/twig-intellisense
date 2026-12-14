@@ -20,6 +20,8 @@ export function templateOf(document: vscode.TextDocument): Template {
 const renders = new Map<string, { template: string; name: string; location: vscode.Location }[]>();
 /** Names of the templates that Twig files include or embed, by Twig file URI. */
 const includes = new Map<string, string[]>();
+/** Parsed Twig files that include others, read when a template's includers are asked for. */
+const includers = new Map<string, Template>();
 
 const EXCLUDED = '{**/node_modules/**,**/vendor/**,**/var/**}';
 
@@ -38,19 +40,27 @@ const positionAt = (text: string, offset: number) => {
 
 async function scan(uri: vscode.Uri): Promise<void> {
   const key = uri.toString();
+  forget(uri);
   let text: string;
   try {
     text = new TextDecoder().decode(await vscode.workspace.fs.readFile(uri));
   } catch {
-    renders.delete(key);
-    includes.delete(key);
     return;
   }
+  // Only files that render or include templates: lookups go through all of them.
   if (uri.path.endsWith('.php')) {
-    renders.set(key, scanRenders(text).map(({ template, name, offset }) => ({ template, name, location: new vscode.Location(uri, positionAt(text, offset)) })));
+    const found = scanRenders(text).map(({ template, name, offset }) => ({ template, name, location: new vscode.Location(uri, positionAt(text, offset)) }));
+    if (found.length) renders.set(key, found);
   } else {
-    includes.set(key, includesOf(parse(text)).flatMap((include) => include.names));
+    const names = includesOf(parse(text)).flatMap((include) => include.names);
+    if (names.length) includes.set(key, names);
   }
+}
+
+function forget(uri: vscode.Uri): void {
+  renders.delete(uri.toString());
+  includes.delete(uri.toString());
+  includers.delete(uri.toString());
 }
 
 /**
@@ -80,10 +90,6 @@ export function watchProject(context: vscode.ExtensionContext): void {
   void scanFolders(vscode.workspace.workspaceFolders);
 
   const watcher = vscode.workspace.createFileSystemWatcher('**/*.{php,twig}');
-  const forget = (uri: vscode.Uri) => {
-    renders.delete(uri.toString());
-    includes.delete(uri.toString());
-  };
   context.subscriptions.push(
     watcher,
     watcher.onDidChange(schedule),
@@ -94,11 +100,15 @@ export function watchProject(context: vscode.ExtensionContext): void {
   );
 }
 
-/** A Twig file's template: the open document's, else the file's. */
+/** A Twig file's template: the open document's, else the file's, parsed once until it changes. */
 async function templateAt(uri: vscode.Uri): Promise<Template> {
-  const open = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
+  const key = uri.toString();
+  const open = vscode.workspace.textDocuments.find((d) => d.uri.toString() === key);
+  if (open) return templateOf(open);
   // Reading the file, not opening a document: opening one would run Twig-CS-Fixer on it.
-  return open ? templateOf(open) : parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(uri)));
+  let template = includers.get(key);
+  if (!template) includers.set(key, (template = parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(uri)))));
+  return template;
 }
 
 /** How the project uses the template of a Twig file: the render calls and includes of the same workspace folder. */

@@ -7,7 +7,8 @@ export interface RenderedVariable {
 }
 
 const RENDER_CALL = /(?:->|::)\s*(render|renderView|renderForm|renderBlock|renderBlockView)\s*\(/g;
-const TEMPLATE_ATTRIBUTE = /#\[\s*(?:\\?(?:\w+\\)*)Template\s*\(/g;
+// `#[Template(…)]`, or `Template(…)` after another attribute of the same group.
+const TEMPLATE_ATTRIBUTE = /(?:#\[|,)\s*(?:\\?(?:\w+\\)*)Template\s*\(/g;
 const OPEN = '([{';
 const CLOSE = ')]}';
 

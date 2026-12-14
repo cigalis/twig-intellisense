@@ -102,11 +102,15 @@ class C {
 
     #[Template('c.html.twig')]
     public function c(): array { return $this->variables(); }
+
+    #[Route('/d', methods: ['GET']), Template('d.html.twig')]
+    public function d(): array { return ['d' => $d]; }
 }`;
   assert.deepEqual(scan(php), [
     ['a.html.twig', 'user', '$user'],
     ['a.html.twig', 'admin', 'true'],
     ['a.html.twig', 'user', '$user'],
     ['b.html.twig', 'b', 'b'],
+    ['d.html.twig', 'd', '$d'],
   ]);
 });
