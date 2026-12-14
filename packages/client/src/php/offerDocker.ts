@@ -52,7 +52,7 @@ export function offerDockerPhp(context: vscode.ExtensionContext): void {
     const use = 'Use Docker';
     const never = "Don't Ask Again";
     const answer = await vscode.window.showInformationMessage(
-      `PHP seems to run in the Docker Compose service "${pick.service}". Run this project's PHP tools (Twig-CS-Fixer) there? This sets "twigIntellisense.phpCommand" in .vscode/settings.json.`,
+      `PHP seems to run in the Docker Compose service "${pick.service}". Run this project's PHP tools (Symfony's console, Twig-CS-Fixer) there? This sets "twigIntellisense.phpCommand" in .vscode/settings.json.`,
       use,
       never,
     );

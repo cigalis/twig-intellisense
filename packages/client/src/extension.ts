@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { offerDockerPhp } from './php/offerDocker.ts';
+import { watchSymfony } from './symfony/console.ts';
 import { watchTwigCsFixer } from './twigCsFixer/diagnostics.ts';
 import { completionProvider, definitionProvider, hoverProvider, symbolProvider, watchDiagnostics } from './providers.ts';
 
@@ -10,12 +11,15 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const twig: vscode.DocumentSelector = { language: 'twig' };
   context.subscriptions.push(
-    vscode.languages.registerCompletionItemProvider(twig, completionProvider, ' ', '|'),
+    vscode.languages.registerCompletionItemProvider(twig, completionProvider, ' ', '|', "'", '"'),
     vscode.languages.registerHoverProvider(twig, hoverProvider),
     vscode.languages.registerDocumentSymbolProvider(twig, symbolProvider),
     vscode.languages.registerDefinitionProvider(twig, definitionProvider),
   );
+  const log = vscode.window.createOutputChannel('Twig IntelliSense');
+  context.subscriptions.push(log);
   watchDiagnostics(context);
-  watchTwigCsFixer(context);
+  watchSymfony(context, log);
+  watchTwigCsFixer(context, log);
   offerDockerPhp(context);
 }

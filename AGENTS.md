@@ -14,6 +14,7 @@ This is an open-source project: **everything is written in English**: code, iden
   - `src/twig/`: editor-independent Twig code, unit tested: `lexer.ts` (regions), `structure.ts` (tag pairing, syntax problems), `context.ts` (what the cursor is on), `core.ts` (built-in tags, filters, functions, tests).
   - `src/providers.ts`: completion, hover, symbols, definition, diagnostics. `src/extension.ts` registers them.
   - `src/php/`: Docker Compose detection: offers to set `twigIntellisense.phpCommand` when a Compose service mounts the project.
+  - `src/symfony/`: runs the project's `bin/console debug:twig` and `debug:router` (trusted workspaces only, through `twigIntellisense.phpCommand`), caches the result per folder in `workspaceState` and refreshes it on config/source changes (`console.ts`); providers read the cache with `symfonyFor(uri)` and never wait. `debug.ts` parses the JSON, unit tested with real output in `test/fixtures/symfony/`, which the e2e stub `test/fixtures/workspace/bin/console` prints.
   - `src/twigCsFixer/`: runs the project's `vendor/bin/twig-cs-fixer` on open/save (trusted workspaces only) and parses its `github` report. The e2e tests use a PHP stub in `test/fixtures/workspace/vendor/bin/`.
   - HTML/CSS/JS features come from VS Code's built-in HTML extension: `htmlLanguageParticipants` in `package.json`, and `extension.ts` activates that extension for Twig files.
   - PHP knowledge (types, class members) will come from Intelephense through VS Code's `vscode.execute…Provider` commands, not from our own PHP parser.

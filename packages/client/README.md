@@ -2,7 +2,7 @@
 
 Twig support for VS Code that **keeps everything you get in HTML files**: Emmet, HTML/CSS/JavaScript completion, tag auto-closing, smart Enter between tags. It adds Twig on top instead of replacing HTML.
 
-> Early preview. HTML ergonomics and core Twig IntelliSense are here; Symfony integration and typed variables are on the roadmap below.
+> Early preview. HTML ergonomics, core Twig IntelliSense and Symfony integration are here; typed variables are on the roadmap below.
 
 ## Features
 
@@ -16,12 +16,29 @@ Twig support for VS Code that **keeps everything you get in HTML files**: Emmet,
 - **Hover documentation** for Twig tags, filters, functions and tests.
 - **Syntax errors**: unclosed `{{`, `{%`, `{#`, missing or unexpected end tags.
 - **[Twig-CS-Fixer](https://github.com/VincentLanglet/Twig-CS-Fixer) problems**: when the workspace folder has `vendor/bin/twig-cs-fixer`, its errors and warnings show when a Twig file is opened or saved, with the project's configuration. Trusted workspaces only; settings `twigIntellisense.twigCsFixer.enable` and `twigIntellisense.phpCommand`.
+- **Symfony integration**: when the workspace folder has `bin/console`, the extension asks it (`debug:twig`, `debug:router`) about the project, in trusted workspaces only, and adds:
+  - the project's own filters, functions and tests to completion and hover, with their arguments;
+  - Twig globals (`app`, and those of `twig.globals` or Twig extensions) as variables;
+  - route names in `path('…')` and `url('…')`, with their path, methods and parameters, also on hover;
+  - `@Namespace/…` templates and the configured template paths for go to definition, and namespaces in template name completion.
+
+  The answer is kept per project, so a new window has it at once; it is refreshed when `composer.lock`, `config/` or `src/**/*.php` change. Problems are logged in the *Twig IntelliSense* output channel.
 - **Outline** of blocks and macros.
-- **Go to definition** of templates (`extends`, `include`, `embed`, `use`, `import`, `from`, `include()`, `source()`) found in `templates/` folders, and from a block to the parent block it overrides.
+- **Go to definition** of templates (`extends`, `include`, `embed`, `use`, `import`, `from`, `include()`, `source()`) found in Symfony's template paths or in `templates/` folders, and from a block to the parent block it overrides.
+
+## Settings
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `twigIntellisense.phpCommand` | `["php"]` | The program and arguments that run PHP for the project's tools; see [PHP in Docker](#php-in-docker). |
+| `twigIntellisense.symfony.console` | `"bin/console"` | Symfony's console, relative to the workspace folder. Nothing runs when it does not exist. |
+| `twigIntellisense.twigCsFixer.enable` | `true` | Show Twig-CS-Fixer problems when `vendor/bin/twig-cs-fixer` exists. |
+
+The project's tools only run in trusted workspaces, and these settings are ignored in a workspace's settings until it is trusted.
 
 ## PHP in Docker
 
-Tools from your project (Twig-CS-Fixer) run with the `php` of your machine by default. If your project's PHP runs in Docker, tell the extension how to reach it with the `twigIntellisense.phpCommand` setting: the program and arguments that start PHP, as a list.
+Tools from your project (Symfony's console, Twig-CS-Fixer) run with the `php` of your machine by default. If your project's PHP runs in Docker, tell the extension how to reach it with the `twigIntellisense.phpCommand` setting: the program and arguments that start PHP, as a list.
 
 ### Automatic setup
 
@@ -81,7 +98,6 @@ In a [Dev Container](https://code.visualstudio.com/docs/devcontainers/containers
 
 ## Roadmap
 
-- Symfony integration: custom filters, functions and globals from `bin/console debug:twig`, routes in `path()`/`url()`, `@Namespace` templates and custom template paths. Runs only in trusted workspaces.
 - Typed variables: property and getter completion for objects declared with Twig's `{% types %}` tag (Twig 3.13+) or inferred from controllers' `render()` calls, using [Intelephense](https://marketplace.visualstudio.com/items?itemName=bmewburn.vscode-intelephense-client) for PHP.
 
 ## Known limitations

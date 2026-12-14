@@ -16,6 +16,11 @@ function requireFocus() {
   if (!vscode.window.state.focused) throw new Skip('window not focused');
 }
 
+// Twig-CS-Fixer and Symfony's console are PHP stubs in the fixture workspace.
+function requirePhp() {
+  if (require('node:child_process').spawnSync('php', ['-v']).error) throw new Skip('php is not installed');
+}
+
 async function typeText(text) {
   requireFocus();
   await vscode.commands.executeCommand('type', { text });
@@ -219,7 +224,7 @@ const tests = {
     }, 5000);
   },
   async 'Shows Twig-CS-Fixer problems'() {
-    if (require('node:child_process').spawnSync('php', ['-v']).error) throw new Skip('php is not installed');
+    requirePhp();
     const root = vscode.workspace.workspaceFolders[0].uri;
     const uri = vscode.Uri.joinPath(root, 'templates/page.html.twig');
     await vscode.window.showTextDocument(uri);
@@ -238,6 +243,40 @@ const tests = {
     assert.ok(body, 'no "body" symbol');
     assert.deepStrictEqual(body.children.map((c) => c.name), ['inner']);
     assert.ok(symbols.some((s) => s.name === 'm'));
+  },
+  async 'Completes the project filters from Symfony'() {
+    requirePhp();
+    const editor = await editorWith('{{ amount| }}', 10);
+    // The console answers after activation: wait for its data.
+    const item = await poll(async () => {
+      const found = (await completionItems(editor)).find((i) => label(i) === 'price');
+      assert.ok(found, 'no "price" filter');
+      return found;
+    });
+    assert.strictEqual(item.detail, 'value|price(decimals = 0, decPoint = ".")');
+  },
+  async 'Completes Twig globals from Symfony'() {
+    requirePhp();
+    const editor = await editorWith('{{ si }}', 5);
+    await poll(async () => assert.ok((await completionItems(editor)).some((i) => label(i) === 'site_name'), 'no "site_name" global'));
+  },
+  async 'Completes route names in path()'() {
+    requirePhp();
+    const editor = await editorWith("<a href=\"{{ path('') }}\">", 18);
+    const route = await poll(async () => {
+      const found = (await completionItems(editor, "'")).find((i) => label(i) === 'blog_show');
+      assert.ok(found, 'no "blog_show" route');
+      return found;
+    });
+    assert.strictEqual(route.detail, '/blog/{slug}/{page}');
+  },
+  async 'Goes to @Namespace templates'() {
+    requirePhp();
+    const editor = await editorWith("{% include '@Admin/dashboard/index.html.twig' %}", 20);
+    await poll(async () => {
+      const definitions = await vscode.commands.executeCommand('vscode.executeDefinitionProvider', editor.document.uri, editor.selection.active);
+      assert.deepStrictEqual(definitions.map((d) => vscode.workspace.asRelativePath(d.targetUri ?? d.uri)), ['lib/admin/templates/dashboard/index.html.twig']);
+    });
   },
   async 'Goes to templates and parent blocks'() {
     const root = vscode.workspace.workspaceFolders[0].uri;

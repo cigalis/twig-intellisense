@@ -31,7 +31,8 @@
       "supported": "limited",
       "description": "Twig-CS-Fixer and Symfony introspection (bin/console) run the project's PHP code: only in trusted workspaces.",
       "restrictedConfigurations": [
-        "twigIntellisense.phpCommand"
+        "twigIntellisense.phpCommand",
+        "twigIntellisense.symfony.console"
       ]
     }
   },
@@ -89,6 +90,12 @@
           ],
           "scope": "resource",
           "markdownDescription": "The command that runs PHP for the project's tools, as a program and its arguments. Tools are given paths relative to the workspace folder. For PHP in Docker, use for example `[\"docker\", \"compose\", \"exec\", \"-T\", \"php\", \"php\"]`, with the container's working directory at the project root (otherwise add `\"-w\", \"/app\"` before the service name). Set it in the workspace settings; see [PHP in Docker](https://github.com/cigalis/twig-intellisense/tree/main/packages/client#php-in-docker)."
+        },
+        "twigIntellisense.symfony.console": {
+          "type": "string",
+          "default": "bin/console",
+          "scope": "resource",
+          "markdownDescription": "Symfony's console, relative to the workspace folder. When it exists, the extension runs its `debug:twig` and `debug:router` commands with `#twigIntellisense.phpCommand#` to complete the project's filters, functions, tests, globals, routes and template namespaces. Trusted workspaces only."
         },
         "twigIntellisense.twigCsFixer.enable": {
           "type": "boolean",

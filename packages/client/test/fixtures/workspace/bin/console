@@ -1,0 +1,9 @@
+#!/usr/bin/env php
+<?php
+// Stub of Symfony's console for the e2e tests: prints real debug:twig and debug:router output, trimmed (see test/fixtures/symfony).
+$file = ['debug:twig' => 'debug-twig.json', 'debug:router' => 'debug-router.json'][$argv[1] ?? ''] ?? null;
+if (!$file || ($argv[2] ?? '') !== '--format=json') {
+    fwrite(STDERR, 'unexpected arguments: '.implode(' ', $argv));
+    exit(2);
+}
+readfile(__DIR__.'/../../symfony/'.$file);

@@ -5,7 +5,7 @@ import { walk, type Block, type Template } from './structure.ts';
 export type Context =
   | { kind: 'tag'; start: number; region: Region; hasArguments: boolean }
   | { kind: 'filter' | 'test' | 'function'; start: number; region: Region }
-  | { kind: 'string'; start: number; end: number; value: string; region: Region; templateReference: boolean };
+  | { kind: 'string'; start: number; end: number; value: string; region: Region; templateReference: boolean; routeReference: boolean };
 
 const TEMPLATE_TAGS = new Set(['extends', 'include', 'embed', 'use', 'import', 'from']);
 
@@ -28,7 +28,8 @@ export function contextAt(template: Template, offset: number): Context | undefin
     const prefix = text.slice(region.contentStart, start - 1);
     const templateReference =
       (region.kind === 'statement' && TEMPLATE_TAGS.has(region.tag)) || /\b(?:include|source)\s*\(\s*$/.test(prefix);
-    return { kind: 'string', start, end, value: text.slice(start, end), region, templateReference };
+    const routeReference = /\b(?:path|url)\s*\(\s*$/.test(prefix);
+    return { kind: 'string', start, end, value: text.slice(start, end), region, templateReference, routeReference };
   }
 
   const word = /[a-zA-Z_]\w*$/.exec(before)?.[0] ?? '';

@@ -43,6 +43,17 @@ test('detects strings and template references', () => {
   assert.deepEqual(at("{{ 'hel¦lo'|trans }}"), { kind: 'string', word: 'hel', value: 'hello', templateReference: false });
 });
 
+test('detects route names', () => {
+  const route = (source: string) => {
+    const context = contextAt(parse(source.replace('¦', '')), source.indexOf('¦'));
+    return context?.kind === 'string' && context.routeReference;
+  };
+  assert.equal(route("{{ path('blog¦_show', {slug: 'a'}) }}"), true);
+  assert.equal(route('<a href="{{ url( "¦") }}">'), true);
+  assert.equal(route("{{ path('home', {slug: 'a¦'}) }}"), false);
+  assert.equal(route("{{ xpath('a¦') }}"), false);
+});
+
 test('finds the innermost open block', () => {
   const text = '{% block a %}{% if x %}¦{% endif %}{% endblock %}';
   const block = openBlockAt(parse(text.replace('¦', '')), text.indexOf('¦'));

@@ -3,7 +3,8 @@ export interface Entry {
   name: string;
   signature: string;
   description: string;
-  url: string;
+  /** Documentation page; none for the project's own entries. */
+  url?: string;
 }
 
 const DOC = 'https://twig.symfony.com/doc/3.x';

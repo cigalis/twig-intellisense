@@ -13,5 +13,6 @@ All notable changes to this extension are documented here. The format follows [K
 - Hover documentation for Twig tags, filters, functions and tests.
 - Syntax diagnostics: unclosed `{{`, `{%` or `{#`, missing or unexpected end tags.
 - Twig-CS-Fixer diagnostics on open and save, when `vendor/bin/twig-cs-fixer` exists in a trusted workspace (`twigIntellisense.twigCsFixer.enable`, `twigIntellisense.phpCommand`, which can run PHP in Docker; offered automatically when a Docker Compose service runs the project's PHP).
+- Symfony integration, from the project's `bin/console debug:twig` and `debug:router` (trusted workspaces, `twigIntellisense.symfony.console`, run with `twigIntellisense.phpCommand`): completion and hover of the project's filters, functions, tests and globals, route names in `path()`/`url()` with their path, methods and parameters, go to definition of `@Namespace` templates and configured template paths. Cached per project and refreshed when its config or PHP sources change.
 - Outline of blocks and macros.
 - Go to definition for templates in `extends`, `include`, `embed`, `use`, `import`, `from` and `include()`/`source()`, and from a block to the block it overrides.

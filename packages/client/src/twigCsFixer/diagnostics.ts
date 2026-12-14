@@ -33,9 +33,8 @@ function toDiagnostic(document: vscode.TextDocument, violation: CsViolation): vs
  * Shows Twig-CS-Fixer problems for saved Twig files, when the workspace folder has `vendor/bin/twig-cs-fixer`.
  * It runs the project's PHP code, so only in trusted workspaces.
  */
-export function watchTwigCsFixer(context: vscode.ExtensionContext): void {
+export function watchTwigCsFixer(context: vscode.ExtensionContext, log: vscode.OutputChannel): void {
   const collection = vscode.languages.createDiagnosticCollection('twig-cs-fixer');
-  const log = vscode.window.createOutputChannel('Twig IntelliSense');
   const running = new Map<string, ChildProcess>();
 
   const lint = (document: vscode.TextDocument) => {
@@ -76,7 +75,6 @@ export function watchTwigCsFixer(context: vscode.ExtensionContext): void {
   lintAll();
   context.subscriptions.push(
     collection,
-    log,
     vscode.workspace.onDidOpenTextDocument(lint),
     vscode.workspace.onDidSaveTextDocument(lint),
     vscode.workspace.onDidCloseTextDocument((document) => {
