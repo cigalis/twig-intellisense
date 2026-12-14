@@ -19,11 +19,11 @@ This is an open-source project: **everything is written in English**: code, iden
   - PHP knowledge (types, class members) will come from Intelephense through VS Code's `vscode.execute…Provider` commands, not from our own PHP parser.
   - `syntaxes/`, `language-configuration.json`: TextMate grammar and editor rules.
 
-## Commands (from `packages/client`; `test` and `test:e2e` also work from the repo root)
+## Commands (from `packages/client` unless noted; `pnpm test` also works from the repo root)
 - `pnpm test`: type check, unit tests (`src/**/*.test.ts`, run by Node directly) and TextMate grammar snapshot tests (`test/grammar/*.twig`). After an intended grammar change, run `pnpm test:update` and review the `.snap` diff.
 - `pnpm build` / `pnpm watch`: bundle the extension into `dist/`.
-- `pnpm test:e2e`: builds, then checks editor behaviour in a real VS Code opened on `test/fixtures/workspace` (Enter rules, auto-closing, emmet, HTML/CSS and Twig features). Downloads VS Code into `.vscode-test/` on first run. Tests that type keystrokes need the VS Code window to have OS focus; they are reported as skipped otherwise.
-- `pnpm test:e2e:docker` (repo root): the same e2e tests in Docker, on a virtual display (`xvfb`), so no window takes your focus and the focus-dependent tests run too. Downloads VS Code for Linux into the `twig-intellisense-vscode` Docker volume on first run.
+- `pnpm test:e2e` (repo root): checks editor behaviour in a real VS Code opened on `test/fixtures/workspace` (Enter rules, auto-closing, emmet, HTML/CSS and Twig features), **in Docker** on a virtual display (`xvfb`): no window opens on your desktop. Downloads VS Code for Linux into the `twig-intellisense-vscode` Docker volume on first run. Always run e2e tests this way; never launch VS Code test instances on the host, including one-off checks.
+- `pnpm test:e2e:local` (repo root; `pnpm test:e2e` in `packages/client`): the same tests in a VS Code window on the host, for debugging only. It takes the focus; tests that type keystrokes are skipped without it. CI uses it under `xvfb-run`.
 - F5 in VS Code (`Run Extension`) to try the extension by hand.
 - `test/php/Dockerfile`: the real PHP tools (Twig-CS-Fixer), to check their actual output when PHP is not installed: `docker build -t twig-intellisense-php test/php`, then `docker run --rm -v "$PWD/test/fixtures/workspace:/app" twig-intellisense-php twig-cs-fixer lint --debug --report=github templates`.
 - `pnpm package`: build the `.vsix` (only the files allowed by `.vscodeignore`).

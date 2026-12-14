@@ -1,5 +1,5 @@
 # Runs the e2e tests in a virtual display, so VS Code windows never take the focus of your desktop.
-# From the repo root: pnpm test:e2e:docker
+# From the repo root: pnpm test:e2e
 FROM node:24-bookworm
 RUN apt-get update && apt-get install -y --no-install-recommends \
       xvfb xauth php-cli \
@@ -12,4 +12,4 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/client/package.json packages/client/
 RUN CI=true pnpm install --frozen-lockfile
 COPY . .
-CMD ["xvfb-run", "-a", "pnpm", "test:e2e"]
+CMD ["xvfb-run", "-a", "pnpm", "--filter", "twig-intellisense", "test:e2e"]

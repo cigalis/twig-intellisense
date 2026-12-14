@@ -5,7 +5,7 @@
   "packageManager": "pnpm@11.1.2",
   "scripts": {
     "test": "pnpm -r test",
-    "test:e2e": "pnpm --filter twig-intellisense test:e2e",
-    "test:e2e:docker": "docker build -q -f packages/client/test/e2e/Dockerfile -t twig-intellisense-e2e . && docker run --rm --init -v twig-intellisense-vscode:/repo/packages/client/.vscode-test twig-intellisense-e2e"
+    "test:e2e": "docker build -q -f packages/client/test/e2e/Dockerfile -t twig-intellisense-e2e . && docker run --rm --init -v twig-intellisense-vscode:/repo/packages/client/.vscode-test twig-intellisense-e2e",
+    "test:e2e:local": "pnpm --filter twig-intellisense test:e2e"
   }
 }
