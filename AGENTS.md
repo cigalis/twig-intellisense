@@ -17,3 +17,7 @@ This is an open-source project: **everything is written in English**: code, iden
 - `pnpm test`: TextMate grammar snapshot tests (`test/grammar/*.twig`). After an intended grammar change, run `pnpm test:update` and review the `.snap` diff.
 - `pnpm test:e2e`: editor behaviour in a real VS Code (Enter rules, auto-closing, emmet, HTML/CSS features). Downloads VS Code into `.vscode-test/` on first run. Tests that type keystrokes need the VS Code window to have OS focus; they are reported as skipped otherwise.
 - F5 in VS Code (`Run Extension`) to try the extension by hand.
+- `pnpm package`: build the `.vsix` (only the files allowed by `.vscodeignore`).
+
+## Release
+Bump `version` in `packages/client/package.json`, add a `CHANGELOG.md` entry, commit, then push a matching `vX.Y.Z` tag. `.github/workflows/release.yml` tests, packages and publishes to the VS Code Marketplace and Open VSX with trusted publishing (OIDC): no tokens are stored.

@@ -1,10 +1,19 @@
 {
-  "name": "twig-vscode",
-  "displayName": "Twig",
-  "description": "Twig support for VS Code that keeps every HTML feature: emmet, HTML/CSS completion, Symfony-aware Twig intelligence.",
+  "name": "twig-intellisense",
+  "displayName": "Twig IntelliSense",
+  "description": "Twig for VS Code that keeps every HTML feature: Emmet, HTML/CSS/JS completion, tag auto-closing, smart Enter. Symfony-aware Twig IntelliSense coming.",
   "version": "0.0.1",
   "publisher": "cigalis",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cigalis/twig-intellisense.git",
+    "directory": "packages/client"
+  },
+  "bugs": {
+    "url": "https://github.com/cigalis/twig-intellisense/issues"
+  },
+  "homepage": "https://github.com/cigalis/twig-intellisense#readme",
   "engines": {
     "vscode": "^1.90.0"
   },
@@ -72,11 +81,15 @@
   "scripts": {
     "test": "vscode-tmgrammar-snap -s text.html.twig -g node_modules/tm-grammars/grammars/html.json -g node_modules/tm-grammars/grammars/css.json -g node_modules/tm-grammars/grammars/javascript.json -g syntaxes/twig.tmLanguage.json \"test/grammar/*.twig\"",
     "test:update": "vscode-tmgrammar-snap -s text.html.twig -g node_modules/tm-grammars/grammars/html.json -g node_modules/tm-grammars/grammars/css.json -g node_modules/tm-grammars/grammars/javascript.json -g syntaxes/twig.tmLanguage.json --updateSnapshot \"test/grammar/*.twig\"",
-    "test:e2e": "node test/e2e/run.js"
+    "test:e2e": "node test/e2e/run.js",
+    "package": "vsce package --no-dependencies"
   },
   "devDependencies": {
     "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
+    "ovsx": "^1.5.0",
     "tm-grammars": "^1.32.22",
     "vscode-tmgrammar-test": "^0.1.3"
-  }
+  },
+  "icon": "icon.png"
 }

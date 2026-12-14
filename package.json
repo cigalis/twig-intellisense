@@ -1,10 +1,10 @@
 {
-  "name": "twig-vscode-monorepo",
+  "name": "twig-intellisense-monorepo",
   "private": true,
   "license": "MIT",
   "packageManager": "pnpm@11.1.2",
   "scripts": {
     "test": "pnpm -r test",
-    "test:e2e": "pnpm --filter twig-vscode test:e2e"
+    "test:e2e": "pnpm --filter twig-intellisense test:e2e"
   }
 }

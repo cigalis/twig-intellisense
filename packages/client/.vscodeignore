@@ -1,0 +1,10 @@
+# Allowlist: ship only what the extension needs at runtime.
+**
+!package.json
+!extension.js
+!language-configuration.json
+!syntaxes/**
+!README.md
+!CHANGELOG.md
+!LICENSE
+!icon.png

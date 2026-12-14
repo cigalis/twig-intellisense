@@ -1,0 +1,38 @@
+name: Release
+
+# Push a `vX.Y.Z` tag matching packages/client/package.json to publish.
+# Marketplace: Trusted Publishing (OIDC), configured on the publisher's "Trusted Publishing" tab
+# for this repository, this workflow file and the `marketplace` environment.
+# Open VSX: trusted publishing (OIDC) as well, configured on the open-vsx.org namespace.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: marketplace
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: packages/client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check the tag matches the extension version
+        run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+      - run: pnpm test
+      - run: xvfb-run -a pnpm test:e2e
+      - run: pnpm package --out extension.vsix
+      - run: pnpm exec vsce publish --oidc --no-dependencies --packagePath extension.vsix
+      - run: pnpm exec ovsx publish --trusted-publishing --no-dependencies --packagePath extension.vsix
