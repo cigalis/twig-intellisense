@@ -80,7 +80,11 @@ function lexCode(text: string, start: number, contentStart: number, kind: 'outpu
       else if (c === '\n') multiline = true;
       continue;
     }
-    if (c === '"' || c === "'") {
+    if (c === '#') {
+      // Inline comment (Twig 3.15): runs to the end of the line, delimiters included.
+      const eol = text.indexOf('\n', i);
+      i = eol === -1 ? text.length : eol;
+    } else if (c === '"' || c === "'") {
       quote = c;
       multiline = false;
     } else if (c === closer && text[i + 1] === '}' && (closer === '%' || brackets.at(-1) !== '{')) {

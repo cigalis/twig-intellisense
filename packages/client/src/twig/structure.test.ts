@@ -32,6 +32,14 @@ test('region openers inside strings are string content', () => {
   assert.deepEqual(lex(`{{ 'abc {{ x }}\n`).map((r) => r.closed), [false, true]);
 });
 
+test('inline comments run to the end of the line', () => {
+  const text = "{% props\n  ## it's open: '{{' %}\n  a = 1,\n%}{{ b }}";
+  assert.deepEqual(lex(text).map((r) => [r.closed, slice(text, r.start, r.end)]), [
+    [true, text.slice(0, -7)],
+    [true, '{{ b }}'],
+  ]);
+});
+
 test('stops an unclosed region at the next one', () => {
   const text = '{{ user.name <p>{% if a %}';
   const [output, statement] = lex(text);
