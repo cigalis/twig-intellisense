@@ -1,6 +1,7 @@
 name: Release
 
-# Push a `vX.Y.Z` tag matching packages/client/package.json to publish.
+# Push a `vX.Y.Z` tag matching packages/client/package.json to publish. Re-running is safe:
+# a version already on a store is skipped (`--skip-duplicate`).
 # Marketplace: Trusted Publishing (OIDC), configured on the publisher's "Trusted Publishing" tab
 # for this repository, this workflow file and the `marketplace` environment.
 # Open VSX: trusted publishing (OIDC) as well, configured on the open-vsx.org namespace.
@@ -34,5 +35,5 @@ jobs:
       - run: pnpm test
       - run: xvfb-run -a pnpm test:e2e
       - run: pnpm package --out extension.vsix
-      - run: pnpm exec vsce publish --oidc --no-dependencies --packagePath extension.vsix
-      - run: pnpm exec ovsx publish --trusted-publishing --no-dependencies --packagePath extension.vsix
+      - run: pnpm exec vsce publish --oidc --no-dependencies --skip-duplicate --packagePath extension.vsix
+      - run: pnpm exec ovsx publish --trusted-publishing --no-dependencies --skip-duplicate --packagePath extension.vsix
