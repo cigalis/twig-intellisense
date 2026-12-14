@@ -1,8 +1,10 @@
+const os = require('node:os');
 const path = require('node:path');
 const { runTests } = require('@vscode/test-electron');
 
 runTests({
   extensionDevelopmentPath: path.resolve(__dirname, '../..'),
   extensionTestsPath: path.resolve(__dirname, 'suite.js'),
-  launchArgs: ['--disable-extensions', '--skip-welcome'],
+  // A short user-data dir keeps VS Code's IPC socket path under the Unix length limit.
+  launchArgs: ['--disable-extensions', '--skip-welcome', `--user-data-dir=${path.join(os.tmpdir(), 'twig-e2e')}`],
 }).catch(() => process.exit(1));

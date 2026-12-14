@@ -23,6 +23,10 @@
       "description": "Symfony introspection (bin/console) only runs in trusted workspaces."
     }
   },
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:twig"
+  ],
   "contributes": {
     "languages": [
       {
@@ -51,6 +55,12 @@
         "tokenTypes": {
           "meta.tag string.quoted": "other"
         }
+      }
+    ],
+    "htmlLanguageParticipants": [
+      {
+        "languageId": "twig",
+        "autoInsert": true
       }
     ],
     "configurationDefaults": {
