@@ -24,11 +24,12 @@ export function contextAt(template: Template, offset: number): Context | undefin
     const start = region.contentStart + quote.index + 1;
     let end = start;
     while (end < region.contentEnd && text[end] !== quote.char) end += text[end] === '\\' ? 2 : 1;
-    end = Math.min(end, region.contentEnd);
+    // Unclosed string (the lexer then runs the region on): its value ends at the cursor, not at the code after it.
+    if (end >= region.contentEnd) end = offset;
     const prefix = text.slice(region.contentStart, start - 1);
     const templateReference =
       (region.kind === 'statement' && TEMPLATE_TAGS.has(region.tag)) || /\b(?:include|source)\s*\(\s*$/.test(prefix);
-    const routeReference = /\b(?:path|url)\s*\(\s*$/.test(prefix);
+    const routeReference = /(?:^|[^.\w])(?:path|url)\s*\(\s*$/.test(prefix); // not `user.path('…')`
     return { kind: 'string', start, end, value: text.slice(start, end), region, templateReference, routeReference };
   }
 

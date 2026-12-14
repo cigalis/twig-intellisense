@@ -52,6 +52,11 @@ test('detects route names', () => {
   assert.equal(route('<a href="{{ url( "¦") }}">'), true);
   assert.equal(route("{{ path('home', {slug: 'a¦'}) }}"), false);
   assert.equal(route("{{ xpath('a¦') }}"), false);
+  assert.equal(route("{{ user.path('a¦') }}"), false);
+});
+
+test('ends unclosed strings at the cursor', () => {
+  assert.deepEqual(at("{{ path('bl¦) }}"), { kind: 'string', word: 'bl', value: 'bl', templateReference: false });
 });
 
 test('finds the innermost open block', () => {

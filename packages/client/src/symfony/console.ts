@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { type ChildProcess, execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
@@ -18,13 +18,16 @@ export function symfonyFor(uri: vscode.Uri): SymfonyData | undefined {
   return folder && cache.get(folder.uri.toString());
 }
 
-const run = (php: string, args: string[], cwd: string) =>
-  new Promise<string>((resolve, reject) =>
+const run = (php: string, args: string[], cwd: string, children: Set<ChildProcess>) =>
+  new Promise<string>((resolve, reject) => {
     // A cold Symfony cache can take a while, more so in Docker.
-    execFile(php, args, { cwd, timeout: 120_000, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) =>
-      error ? reject(new Error(`${error.message}\n${stdout}${stderr}`)) : resolve(stdout),
-    ),
-  );
+    const child = execFile(php, args, { cwd, timeout: 120_000, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
+      children.delete(child);
+      if (error) reject(new Error(`${error.message}\n${stdout}${stderr}`));
+      else resolve(stdout);
+    });
+    children.add(child);
+  });
 
 /**
  * Runs the project's `bin/console debug:twig` and `debug:router` (trusted workspaces only) and caches the result,
@@ -34,6 +37,7 @@ export function watchSymfony(context: vscode.ExtensionContext, log: vscode.Outpu
   const stateKey = (folder: vscode.WorkspaceFolder) => `symfony:${folder.uri}`;
   const generations = new Map<string, number>();
   const timers = new Map<string, NodeJS.Timeout>();
+  const running = new Map<string, Set<ChildProcess>>();
 
   const refresh = async (folder: vscode.WorkspaceFolder) => {
     if (!vscode.workspace.isTrusted) return;
@@ -41,6 +45,12 @@ export function watchSymfony(context: vscode.ExtensionContext, log: vscode.Outpu
     const config = vscode.workspace.getConfiguration('twigIntellisense', folder);
     const consolePath = (config.get<string>('symfony.console') || 'bin/console').replace(/\\/g, '/');
     const root = folder.uri.fsPath;
+    const generation = (generations.get(key) ?? 0) + 1;
+    generations.set(key, generation);
+    // Stop the previous run: its result would be dropped anyway, and both would write to the project's cache.
+    running.get(key)?.forEach((child) => child.kill());
+    const children = new Set<ChildProcess>();
+    running.set(key, children);
     if (!existsSync(path.join(root, consolePath))) {
       cache.delete(key);
       void context.workspaceState.update(stateKey(folder), undefined);
@@ -49,15 +59,14 @@ export function watchSymfony(context: vscode.ExtensionContext, log: vscode.Outpu
     const [php = 'php', ...phpArgs] = config.get<string[]>('phpCommand') ?? [];
     // Symfony's project dir holds `bin/console`; loader paths are printed relative to it.
     const projectDir = path.resolve(root, consolePath, '../..');
-    const generation = (generations.get(key) ?? 0) + 1;
-    generations.set(key, generation);
 
-    const command = (name: string) => run(php, [...phpArgs, '-d', 'display_errors=stderr', consolePath, name, '--format=json'], root);
+    const command = (name: string) => run(php, [...phpArgs, '-d', 'display_errors=stderr', consolePath, name, '--format=json'], root, children);
     const [twig, routes] = await Promise.allSettled([
       command('debug:twig').then((output) => parseDebugTwig(output, projectDir)),
       command('debug:router').then(parseDebugRouter),
     ]);
     if (generations.get(key) !== generation) return; // a newer run replaced this one
+    running.delete(key);
     const previous = cache.get(key) ?? {};
     for (const [name, result] of [['debug:twig', twig], ['debug:router', routes]] as const) {
       if (result.status === 'rejected') log.appendLine(`${consolePath} ${name} failed in ${root}: ${(result.reason as Error).message}`);
@@ -99,6 +108,11 @@ export function watchSymfony(context: vscode.ExtensionContext, log: vscode.Outpu
     }),
     vscode.workspace.onDidChangeWorkspaceFolders((e) => e.added.forEach(schedule)),
     vscode.workspace.onDidGrantWorkspaceTrust(refreshAll),
-    { dispose: () => timers.forEach(clearTimeout) },
+    {
+      dispose: () => {
+        timers.forEach(clearTimeout);
+        running.forEach((children) => children.forEach((child) => child.kill()));
+      },
+    },
   );
 }
