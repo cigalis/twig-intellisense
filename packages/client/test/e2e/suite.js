@@ -264,7 +264,7 @@ const tests = {
       const names = await labels('{{ user.');
       assert.ok(names.includes('email'), `no "email" in ${names}`);
       return names;
-    }, 60000, 1000);
+    }, 60000, 2000);
     for (const name of ['fullName', 'getFullName', 'admin', 'address', 'orders', 'hasRole']) assert.ok(user.includes(name), `no "${name}"`);
     assert.ok(!user.includes('password'), 'private property completed');
     const hasRole = (await vscode.commands.executeCommand('vscode.executeCompletionItemProvider', doc.uri, after('{{ user.'), '.'))

@@ -42,7 +42,9 @@ async function loadClass(name: string): Promise<PhpClass<vscode.Location> | unde
   await vscode.extensions.getExtension(INTELEPHENSE)?.activate();
   const lower = name.toLowerCase();
   const short = lower.slice(lower.lastIndexOf('\\') + 1);
-  const symbols = (await vscode.commands.executeCommand<vscode.SymbolInformation[]>('vscode.executeWorkspaceSymbolProvider', short)) ?? [];
+  // A full name narrows the fuzzy search: a short one matches hundreds of symbols in a big project.
+  const query = name.includes('\\') ? name : short;
+  const symbols = (await vscode.commands.executeCommand<vscode.SymbolInformation[]>('vscode.executeWorkspaceSymbolProvider', query)) ?? [];
   // Results are fuzzy matches, members included.
   const symbol = symbols.find((s) => {
     const full = fullName(s).toLowerCase();
