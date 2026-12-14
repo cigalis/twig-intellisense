@@ -78,6 +78,12 @@ test('Drupal short trans form is not paired', () => {
   assert.deepEqual(blocks.map((b) => b.tag), ['trans']);
 });
 
+test('block names may use non-ASCII characters', () => {
+  const { blocks, problems } = parse('{% block § %}{% endblock § %}{% block été %}{% endblock %}');
+  assert.deepEqual(problems, []);
+  assert.deepEqual(blocks.map((b) => b.name), ['§', 'été']);
+});
+
 test('unknown tags are paired only when their end tag exists', () => {
   const { blocks, problems } = parse('{% custom %}{% endcustom %}{% other %}');
   assert.deepEqual(problems, []);

@@ -14,6 +14,10 @@ export interface Region {
   tagStart: number;
 }
 
+/** A Twig name: like Twig's `[a-zA-Z_\x7f-\xff][a-zA-Z0-9_\x7f-\xff]*` on UTF-8 bytes. */
+export const NAME = '[a-zA-Z_\\x7f-\\uffff][\\w\\x7f-\\uffff]*';
+/** The name at the start of a tag's content or arguments, after whitespace. */
+export const LEADING_NAME = new RegExp(`^\\s*(${NAME})`);
 const OPEN = /\{([{%#])([-~]?)/g;
 const RAW_TAGS = new Set(['verbatim', 'raw']);
 
@@ -107,7 +111,7 @@ function lexCode(text: string, start: number, contentStart: number, kind: 'outpu
   let tag = '';
   let tagStart = -1;
   if (kind === 'statement') {
-    const m = /^\s*([a-zA-Z_]\w*)/.exec(text.slice(contentStart, contentEnd));
+    const m = LEADING_NAME.exec(text.slice(contentStart, contentEnd));
     if (m) {
       tag = m[1];
       tagStart = contentStart + m[0].length - tag.length;
