@@ -4,7 +4,8 @@ name: Release
 # a version already on a store is skipped (`--skip-duplicate`).
 # Marketplace: Trusted Publishing (OIDC), configured on the publisher's "Trusted Publishing" tab
 # for this repository, this workflow file and the `marketplace` environment.
-# Open VSX: trusted publishing (OIDC) as well, configured on the open-vsx.org namespace.
+# Open VSX: trusted publishing (OIDC) as well, configured on the open-vsx.org extension page; Open VSX only
+# allows it once the extension exists, so 0.1.0 was published there by hand first (`ovsx publish -p`).
 on:
   push:
     tags: ['v*']

@@ -4,6 +4,10 @@ All notable changes to this extension are documented here. The format follows [K
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-15
+
+First release.
+
 ### Added
 - `twig` language for `*.twig` files, with a TextMate grammar that keeps HTML, CSS and JavaScript highlighting and adds Twig inside text, attributes, `<script>` and `<style>`.
 - Enter between HTML tags or Twig block tags indents the cursor; `{{`, `{%` and `{#` auto-close.
