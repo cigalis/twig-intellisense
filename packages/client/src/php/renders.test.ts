@@ -147,6 +147,31 @@ $this->render('f.html.twig', response: $response);`), [
   ]);
 });
 
+test('reads the __invoke() of #[Template] classes', () => {
+  const php = `<?php
+#[Template('a.html.twig')]
+#[IsGranted(Voter::class)]
+final class A {
+    public function __construct(private Users $users) {}
+    public function list(): array { return ['no' => $no]; }
+    public function __invoke(): array { return ['user' => $user]; }
+}
+
+#[Template('b.html.twig')]
+class B { public function other(): array { return ['no' => $no]; } }
+
+class C {
+    public function __invoke(): array { return ['no' => $no]; }
+
+    #[Template('c.html.twig'), IsGranted(Voter::class)]
+    public function c(): array { return ['c' => $c]; }
+}`;
+  assert.deepEqual(scan(php), [
+    ['a.html.twig', 'user', '$user'],
+    ['c.html.twig', 'c', '$c'],
+  ]);
+});
+
 test('skips #[Template] methods without a body', () => {
   const php = `<?php
 abstract class C {

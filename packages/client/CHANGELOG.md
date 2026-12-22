@@ -9,6 +9,7 @@ All notable changes to this extension are documented here. The format follows [K
 - Changing `twigIntellisense.symfony.console` reads the controllers next to the new console at once: variables typed from them no longer need a window reload.
 - Variables passed by `include()` with named arguments (`variables: {…}`, `with_context: false`) are read, with `:` or `=`.
 - Go to definition on a block no longer opens its parent templates in the background, which ran Twig-CS-Fixer on them.
+- Variables returned by an invokable controller with `#[Template]` on its class are typed, also when the class has a constructor.
 
 ## [0.1.2] - 2026-12-22
 
