@@ -270,6 +270,17 @@ const tests = {
     });
     assert.strictEqual(route.detail, '/blog/{slug}/{page}');
   },
+  async 'Shows the signature of path()'() {
+    requirePhp();
+    const editor = await editorWith("{{ path('home', ) }}", 16);
+    const help = await poll(async () => {
+      const found = await vscode.commands.executeCommand('vscode.executeSignatureHelpProvider', editor.document.uri, editor.selection.active, ',');
+      assert.ok(found?.signatures.length, 'no signature');
+      return found;
+    });
+    assert.strictEqual(help.signatures[0].label, 'path(name, parameters = [], relative = false)');
+    assert.strictEqual(help.activeParameter, 1);
+  },
   async 'Reruns the console when the project config changes'() {
     requirePhp();
     const file = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, 'config/e2e-routes.json');
@@ -280,6 +291,33 @@ const tests = {
       await vscode.workspace.fs.writeFile(file, Buffer.from(JSON.stringify({ e2e_added: { path: '/added', method: 'GET' } })));
       await poll(async () => assert.ok(await hasRoute(), 'the new route did not show up'));
     } finally {
+      await vscode.workspace.fs.delete(vscode.Uri.joinPath(file, '..'), { recursive: true });
+    }
+    await poll(async () => assert.ok(!(await hasRoute()), 'the removed route is still there'));
+  },
+  async 'Retries a failed console while a Twig file is edited'() {
+    requirePhp();
+    const root = vscode.workspace.workspaceFolders[0].uri;
+    const down = vscode.Uri.joinPath(root, 'e2e-console-down');
+    const file = vscode.Uri.joinPath(root, 'config/e2e-routes.json');
+    const editor = await editorWith("{{ path('') }}", 9);
+    const hasRoute = async () => (await completionItems(editor, "'")).some((i) => label(i) === 'e2e_retried');
+    try {
+      await vscode.workspace.fs.writeFile(down, Buffer.from(''));
+      await vscode.workspace.fs.writeFile(file, Buffer.from(JSON.stringify({ e2e_retried: { path: '/retried', method: 'GET' } })));
+      // Both commands ran and failed.
+      await poll(async () => assert.ok((await vscode.workspace.fs.stat(down)).size >= 2, 'the console did not run'));
+      await new Promise((r) => setTimeout(r, 2000)); // no run left from the file changes
+      assert.ok(!(await hasRoute()), 'the console did not fail');
+      await vscode.workspace.fs.delete(down);
+      // Only the cursor moves from here: no watched file changes.
+      await poll(async () => {
+        const pos = editor.document.positionAt(editor.selection.active.character === 9 ? 8 : 9);
+        editor.selection = new vscode.Selection(pos, pos);
+        assert.ok(pos.character === 9 && (await hasRoute()), 'the console did not run again');
+      }, 30000);
+    } finally {
+      await vscode.workspace.fs.delete(down).then(undefined, () => {});
       await vscode.workspace.fs.delete(vscode.Uri.joinPath(file, '..'), { recursive: true });
     }
     await poll(async () => assert.ok(!(await hasRoute()), 'the removed route is still there'));

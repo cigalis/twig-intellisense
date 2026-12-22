@@ -4,6 +4,11 @@ All notable changes to this extension are documented here. The format follows [K
 
 ## [Unreleased]
 
+### Added
+- Signature help inside the parentheses of filters, functions and tests, with the current parameter highlighted, also for named arguments.
+- Warning when Symfony's console fails and the project's routes, functions or filters are missing, for example because the PHP container is stopped, with *Retry* and *Show Log* buttons.
+- After a failure, Symfony's console runs again while you work in a Twig file: containers started after VS Code no longer need a window reload.
+
 ## [0.1.1] - 2026-12-18
 
 ### Changed

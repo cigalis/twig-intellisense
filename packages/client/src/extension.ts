@@ -4,7 +4,7 @@ import { watchPhpTypes } from './php/phpTypes.ts';
 import { watchProject } from './project.ts';
 import { watchSymfony } from './symfony/console.ts';
 import { watchTwigCsFixer } from './twigCsFixer/diagnostics.ts';
-import { completionProvider, definitionProvider, hoverProvider, symbolProvider, watchDiagnostics } from './providers.ts';
+import { completionProvider, definitionProvider, hoverProvider, signatureProvider, symbolProvider, watchDiagnostics } from './providers.ts';
 
 export function activate(context: vscode.ExtensionContext): void {
   // The built-in HTML extension only activates on HTML/Handlebars files; start it for Twig too,
@@ -15,6 +15,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.languages.registerCompletionItemProvider(twig, completionProvider, ' ', '|', "'", '"', '.'),
     vscode.languages.registerHoverProvider(twig, hoverProvider),
+    vscode.languages.registerSignatureHelpProvider(twig, signatureProvider, '(', ','),
     vscode.languages.registerDocumentSymbolProvider(twig, symbolProvider),
     vscode.languages.registerDefinitionProvider(twig, definitionProvider),
   );

@@ -13,6 +13,7 @@ Twig support for VS Code that **keeps everything you get in HTML files**: Emmet,
 - **Auto-closing**: typing `{{`, `{%` or `{#` inserts the matching ` }}`, ` %}` or ` #}`.
 - **Twig comments**: the comment command uses `{# #}`.
 - **Twig completion**: tags, filters, functions and tests, with their documentation. Paired tags insert their end tag, and `{% end… %}` suggests the tag to close first.
+- **Signature help** while typing the arguments of filters, functions and tests, such as `path(name, parameters = [], relative = false)`.
 - **Hover documentation** for Twig tags, filters, functions and tests.
 - **Syntax errors**: unclosed `{{`, `{%`, `{#`, missing or unexpected end tags. Checked against thousands of real templates (Symfony, EasyAdmin, Sylius, Drupal, Craft CMS, Shopware, Twig's own tests) to avoid false errors. Tags from extensions (Drupal's `trans`, Shopware's `sw_*`, your own) cannot be checked without knowing their syntax: they are paired with their end tag when one exists, but never reported as unclosed or unexpected.
 - **[Twig-CS-Fixer](https://github.com/VincentLanglet/Twig-CS-Fixer) problems**: when the workspace folder has `vendor/bin/twig-cs-fixer`, its errors and warnings show when a Twig file is opened or saved, with the project's configuration. Trusted workspaces only; settings `twigIntellisense.twigCsFixer.enable` and `twigIntellisense.phpCommand`.
@@ -22,7 +23,7 @@ Twig support for VS Code that **keeps everything you get in HTML files**: Emmet,
   - route names in `path('…')` and `url('…')`, with their path, methods and parameters, also on hover;
   - `@Namespace/…` templates and the configured template paths for go to definition, and namespaces in template name completion.
 
-  The answer is kept per project, so a new window has it at once; it is refreshed when `composer.lock`, `config/` or `src/**/*.php` change. Problems are logged in the *Twig IntelliSense* output channel.
+  The answer is kept per project, so a new window has it at once; it is refreshed when `composer.lock`, `config/` or `src/**/*.php` change. Problems are logged in the *Twig IntelliSense* output channel; when the project's data is missing because the console failed (for example, a stopped container), a warning tells you. After a failure, the console runs again while you work in a Twig file (at most every 10 seconds), so you can start your containers after VS Code.
 - **Typed variables**: for variables declared with Twig's [`{% types %}`](https://twig.symfony.com/doc/3.x/tags/types.html) tag (Twig 3.13+), typing `.` completes what Twig can read on the object: public properties, getters by their Twig name (`fullName` for `getFullName()`, `admin` for `isAdmin()`) and public methods (`hasRole()` for methods with required parameters), including those of parent classes and traits. Hover shows the PHP declaration and *Go to Definition* opens it. Types follow chains (`user.address.city`), `{% set address = user.address %}` and `{% for order in user.orders %}` (element type of `Order[]`, `array<int, Order>`, `iterable<Order>`, `Collection<int, Order>`). PHP knowledge comes from a PHP extension: install [Intelephense](https://marketplace.visualstudio.com/items?itemName=bmewburn.vscode-intelephense-client) (its free features are enough). Without one, these features are simply off.
 
   ```twig
