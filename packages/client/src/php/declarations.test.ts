@@ -32,6 +32,16 @@ test('reads use imports', () => {
   ]);
 });
 
+test('reads grouped use imports', () => {
+  const php = '<?php\nuse App\\Entity\\{\n    User,\n    Post\\Tag as PostTag,\n    function f,\n};\nuse \\App\\A, App\\B as C;\nuse function App\\{g, h};\nuse function i, j;\nuse const App\\X;\n';
+  assert.deepEqual([...parseImports(php)], [
+    ['User', 'App\\Entity\\User'],
+    ['PostTag', 'App\\Entity\\Post\\Tag'],
+    ['A', 'App\\A'],
+    ['C', 'App\\B'],
+  ]);
+});
+
 test('reads parents and traits', () => {
   const php = '<?php\nnamespace App;\n\nuse Foo\\Base;\n\nfinal class A extends Base implements \\Countable\n{\n    use HasTimestamps, \\Foo\\Named;\n    use Sluggable { slug as protected; }\n\n    public function f() { return function () use ($x) {}; }\n}\n';
   assert.deepEqual(parseParents(php, 'A'), ['HasTimestamps', '\\Foo\\Named', 'Sluggable', 'Base']);
