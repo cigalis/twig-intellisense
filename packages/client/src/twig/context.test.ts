@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { contextAt, openBlockAt, parentNames } from './context.ts';
+import { contextAt, lacksEndTag, openBlockAt, parentNames } from './context.ts';
 import { parse } from './structure.ts';
 
 /** Parses `text` with a `|` cursor marker and returns the context at the cursor. */
@@ -86,6 +86,16 @@ test('finds the innermost open block', () => {
   // `endif` also ends the unclosed `for` inside it.
   const cut = '{% block b %}{% if a %}{% for x in y %}{% endif %}¦';
   assert.equal(openBlockAt(parse(cut.replace('¦', '')), cut.indexOf('¦'))?.tag, 'block');
+});
+
+test('tells whether the innermost block lacks its end tag', () => {
+  const lacks = (source: string) => lacksEndTag(parse(source.replace('¦', '')), source.indexOf('¦'));
+  assert.equal(lacks('{% if x %}¦'), true);
+  assert.equal(lacks('{% if x %}¦{% endif %}'), false);
+  assert.equal(lacks('{% if x %}{% if y %}¦{% endif %}'), true);
+  assert.equal(lacks('{% for x in y %}{% if x %}¦{% endif %}'), false);
+  assert.equal(lacks('{% if x %}{% for y in z %}¦{% endif %}'), true);
+  assert.equal(lacks('¦'), false);
 });
 
 test('reads parent template names', () => {

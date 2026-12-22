@@ -4,7 +4,7 @@ import { symfonyFor } from './symfony/console.ts';
 import { mergeEntries, templatePaths, type Route } from './symfony/debug.ts';
 import { phpTypes } from './php/phpTypes.ts';
 import { positionAt, templateAt, templateOf, usageOf } from './project.ts';
-import { contextAt, openBlockAt, parentNames, regionAt, type Context } from './twig/context.ts';
+import { contextAt, lacksEndTag, openBlockAt, parentNames, regionAt, type Context } from './twig/context.ts';
 import { FILTERS, FUNCTIONS, PAIRED_TAGS, TAGS, TESTS, type Entry } from './twig/core.ts';
 import { activeParameter, callAt, parametersOf } from './twig/signature.ts';
 import { walk, type Template } from './twig/structure.ts';
@@ -115,8 +115,11 @@ export const completionProvider: vscode.CompletionItemProvider = {
         const end = new vscode.CompletionItem(endTag, vscode.CompletionItemKind.Keyword);
         end.range = range;
         end.detail = `Closes the "${open.tag}" tag`;
-        end.sortText = '\0';
-        end.preselect = true;
+        // First in the list, unless the block already has its end tag: accepting it would add a second one.
+        if (lacksEndTag(template, context.region.start)) {
+          end.sortText = '\0';
+          end.preselect = true;
+        }
         items.push(end);
       }
     }

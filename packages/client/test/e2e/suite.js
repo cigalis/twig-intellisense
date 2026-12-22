@@ -190,6 +190,10 @@ const tests = {
     const editor = await editorWith('{% for x in y %}{% if x %}{% e %}', 30);
     const end = (await completionItems(editor)).find((i) => i.preselect);
     assert.strictEqual(end && label(end), 'endif');
+    await closeAll();
+    const closed = await editorWith('{% if x %}{% e %}{% endif %}', 14);
+    const items = await completionItems(closed);
+    assert.ok(items.some((i) => label(i) === 'endif') && !items.some((i) => i.preselect), 'a second "endif" is suggested first');
   },
   async 'Completes filters, tests and functions'() {
     for (const [content, offset, expected] of [['{{ name| }}', 8, 'upper'], ['{% if a is  %}', 11, 'defined'], ['{{ ra }}', 5, 'range']]) {

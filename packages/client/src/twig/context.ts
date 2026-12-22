@@ -73,14 +73,21 @@ function openQuote(code: string): { char: string; index: number } | undefined {
   return open;
 }
 
+/** The blocks whose body contains `offset`, outermost first. */
+function blocksAt(template: Template, offset: number): Block[] {
+  return [...walk(template.blocks)].filter((block) => block.open.end <= offset && offset <= (block.close?.start ?? block.end ?? Infinity));
+}
+
 /** The innermost block whose body contains `offset`. */
-export function openBlockAt(template: Template, offset: number): Block | undefined {
-  let found: Block | undefined;
-  for (const block of walk(template.blocks)) {
-    const end = block.close?.start ?? block.end ?? Infinity;
-    if (block.open.end <= offset && offset <= end) found = block;
-  }
-  return found;
+export const openBlockAt = (template: Template, offset: number): Block | undefined => blocksAt(template, offset).at(-1);
+
+/**
+ * Whether the end tag of the innermost block at `offset` is missing. In `{% if a %}{% if b %}¦{% endif %}` it is,
+ * although the inner `if` has one: the outer `if` is left without.
+ */
+export function lacksEndTag(template: Template, offset: number): boolean {
+  const blocks = blocksAt(template, offset);
+  return blocks.some((block) => block.tag === blocks.at(-1)?.tag && !block.close);
 }
 
 /** Template names referenced by `extends` tags; strings concatenated with `~` are not names. */
