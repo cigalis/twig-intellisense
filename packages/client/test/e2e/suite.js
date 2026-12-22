@@ -322,6 +322,28 @@ const tests = {
     }
     await poll(async () => assert.ok(!(await hasRoute()), 'the removed route is still there'));
   },
+  async 'Lets a console run end before the next one starts'() {
+    requirePhp();
+    const root = vscode.workspace.workspaceFolders[0].uri;
+    const slow = vscode.Uri.joinPath(root, 'e2e-console-slow');
+    const file = vscode.Uri.joinPath(root, 'config/e2e-routes.json');
+    const editor = await editorWith("{{ path('') }}", 9);
+    const hasRoute = async (name) => (await completionItems(editor, "'")).some((i) => label(i) === name);
+    const runs = async () => Buffer.from(await vscode.workspace.fs.readFile(slow)).toString().trim();
+    const writeRoute = (name) => vscode.workspace.fs.writeFile(file, Buffer.from(JSON.stringify({ [name]: { path: '/slow', method: 'GET' } })));
+    try {
+      await vscode.workspace.fs.writeFile(slow, Buffer.from(''));
+      await writeRoute('e2e_first');
+      await poll(async () => assert.strictEqual(await runs(), 'start'));
+      await writeRoute('e2e_second'); // its run is due while the first one sleeps
+      await poll(async () => assert.strictEqual(await runs(), 'start end start end'), 20000);
+      await poll(async () => assert.ok(await hasRoute('e2e_second'), 'the last change was not read'));
+    } finally {
+      await vscode.workspace.fs.delete(slow);
+      await vscode.workspace.fs.delete(vscode.Uri.joinPath(file, '..'), { recursive: true });
+    }
+    await poll(async () => assert.ok(!(await hasRoute('e2e_second')), 'the removed route is still there'));
+  },
   async 'Goes to @Namespace templates'() {
     requirePhp();
     const editor = await editorWith("{% include '@Admin/dashboard/index.html.twig' %}", 20);
