@@ -74,7 +74,7 @@ function forget(uri: vscode.Uri): void {
 
 /**
  * Indexes, in the background, the render calls of the project's PHP files and the includes of its Twig files,
- * rescanning changed files after a short delay. Providers only read the index: they never wait for it.
+ * rescanning changed files after a short delay, and folders whose `twigIntellisense.symfony.console` changes. Providers only read the index: they never wait for it.
  */
 export function watchProject(context: vscode.ExtensionContext): void {
   const pending = new Set<string>();
@@ -106,6 +106,12 @@ export function watchProject(context: vscode.ExtensionContext): void {
     watcher.onDidCreate(schedule),
     watcher.onDidDelete(forget),
     vscode.workspace.onDidChangeWorkspaceFolders((e) => void scanFolders(e.added)),
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      const moved = vscode.workspace.workspaceFolders?.filter((folder) => e.affectsConfiguration('twigIntellisense.symfony.console', folder));
+      if (!moved?.length) return;
+      for (const uri of [...renders.keys()].map((key) => vscode.Uri.parse(key))) if (!indexed(uri)) forget(uri);
+      void scanFolders(moved);
+    }),
     { dispose: () => clearTimeout(timer) },
   );
 }

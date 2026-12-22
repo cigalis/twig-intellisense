@@ -437,6 +437,21 @@ const tests = {
     await has(details, '{{ member.', 'fullName', 'permissions');
     await has(details, '{{ user.', 'fullName');
   },
+  async 'Reads other controllers when the console setting changes (Intelephense)'() {
+    const uri = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, 'templates/report/show.html.twig');
+    const editor = await vscode.window.showTextDocument(uri);
+    editor.selection = new vscode.Selection(0, 12, 0, 12); // after `order.`
+    const typed = async () => (await completionItems(editor, '.')).some((i) => label(i) === 'reference');
+    const settings = vscode.workspace.getConfiguration('twigIntellisense');
+    assert.ok(!(await typed()), 'app/src is read with the default console');
+    try {
+      await settings.update('symfony.console', 'app/bin/console', vscode.ConfigurationTarget.Global);
+      await poll(async () => assert.ok(await typed(), 'app/src was not read'), 60000, 2000);
+    } finally {
+      await settings.update('symfony.console', undefined, vscode.ConfigurationTarget.Global);
+    }
+    await poll(async () => assert.ok(!(await typed()), 'app/src is still used'));
+  },
 };
 
 exports.run = async () => {
