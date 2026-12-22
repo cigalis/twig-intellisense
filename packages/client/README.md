@@ -1,4 +1,4 @@
-# Twig IntelliSense
+# Twig IntelliSense by Cigalis
 
 Twig support for VS Code that **keeps everything you get in HTML files**: Emmet, HTML/CSS/JavaScript completion, tag auto-closing, smart Enter between tags. It adds Twig on top instead of replacing HTML.
 

@@ -4,6 +4,11 @@ All notable changes to this extension are documented here. The format follows [K
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-18
+
+### Changed
+- Display name is now "Twig IntelliSense by Cigalis": the Visual Studio Marketplace rejected "Twig IntelliSense" as too close to another extension's name. The extension ID `cigalis.twig-intellisense` is unchanged.
+
 ## [0.1.0] - 2026-12-15
 
 First release.
