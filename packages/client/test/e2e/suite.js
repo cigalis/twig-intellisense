@@ -270,6 +270,17 @@ const tests = {
     });
     assert.strictEqual(route.detail, '/blog/{slug}/{page}');
   },
+  async 'Shows the signature of path()'() {
+    requirePhp();
+    const editor = await editorWith("{{ path('home', ) }}", 16);
+    const help = await poll(async () => {
+      const found = await vscode.commands.executeCommand('vscode.executeSignatureHelpProvider', editor.document.uri, editor.selection.active, ',');
+      assert.ok(found?.signatures.length, 'no signature');
+      return found;
+    });
+    assert.strictEqual(help.signatures[0].label, 'path(name, parameters = [], relative = false)');
+    assert.strictEqual(help.activeParameter, 1);
+  },
   async 'Reruns the console when the project config changes'() {
     requirePhp();
     const file = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, 'config/e2e-routes.json');

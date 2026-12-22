@@ -6,6 +6,7 @@ import { phpTypes } from './php/phpTypes.ts';
 import { templateOf, usageOf } from './project.ts';
 import { contextAt, openBlockAt, parentNames, regionAt, type Context } from './twig/context.ts';
 import { FILTERS, FUNCTIONS, PAIRED_TAGS, TAGS, TESTS, type Entry } from './twig/core.ts';
+import { activeParameter, callAt, parametersOf } from './twig/signature.ts';
 import { walk, type Template } from './twig/structure.ts';
 import { attributeNames, classFor, findMember, outerVariables, typeOf, type PhpClass, type PhpMember } from './twig/types.ts';
 
@@ -96,6 +97,8 @@ export const completionProvider: vscode.CompletionItemProvider = {
       item.documentation = documentation(entry);
       if (context.kind === 'function') {
         item.insertText = new vscode.SnippetString(entry.name === 'parent' ? 'parent()' : `${entry.name}($0)`);
+        // Only a typed `(` opens the signature by itself.
+        if (parametersOf(entry.signature)?.length) item.command = { command: 'editor.action.triggerParameterHints', title: 'Show signature' };
       } else if (context.kind === 'tag' && !context.hasArguments && context.region.closed && PAIRED_TAGS.has(entry.name) && entry.name !== 'set') {
         // The auto-closed ` %}` after the cursor ends the `end…` tag of the snippet.
         const argument = entry.name === 'verbatim' || entry.name === 'sandbox' || entry.name === 'with' ? '' : ' $1';
@@ -186,6 +189,23 @@ export const hoverProvider: vscode.HoverProvider = {
 
     const entry = entriesOf(document, context.kind).find((e) => e.name === word || (context.kind === 'test' && e.name.startsWith(`${word} `)));
     return entry && new vscode.Hover(documentation(entry), range);
+  },
+};
+
+/** Signature of the filter, test or function whose arguments are being typed. */
+export const signatureProvider: vscode.SignatureHelpProvider = {
+  provideSignatureHelp(document, position) {
+    const call = callAt(templateOf(document), document.offsetAt(position));
+    const entry = call && entriesOf(document, call.kind).find((e) => e.name === call.name);
+    const parameters = entry && parametersOf(entry.signature);
+    if (!parameters) return undefined;
+    const signature = new vscode.SignatureInformation(entry.signature, new vscode.MarkdownString(entry.description));
+    signature.parameters = parameters.map((range) => new vscode.ParameterInformation(range));
+    const help = new vscode.SignatureHelp();
+    help.signatures = [signature];
+    help.activeSignature = 0;
+    help.activeParameter = activeParameter(call, entry.signature, parameters);
+    return help;
   },
 };
 
