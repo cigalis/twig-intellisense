@@ -2,7 +2,7 @@
   "name": "twig-intellisense",
   "displayName": "Twig IntelliSense by Cigalis",
   "description": "Twig for VS Code that keeps every HTML feature: Emmet, HTML/CSS/JS completion, tag auto-closing, smart Enter. Adds Twig completion, diagnostics, Symfony integration and typed variables.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "preview": true,
   "publisher": "cigalis",
   "license": "MIT",

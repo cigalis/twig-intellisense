@@ -4,6 +4,8 @@ All notable changes to this extension are documented here. The format follows [K
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-22
+
 ### Added
 - Signature help inside the parentheses of filters, functions and tests, with the current parameter highlighted, also for named arguments.
 - Warning when Symfony's console fails and the project's routes, functions or filters are missing, for example because the PHP container is stopped, with *Retry* and *Show Log* buttons.
