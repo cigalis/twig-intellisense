@@ -363,6 +363,8 @@ const tests = {
     assert.deepStrictEqual(await definitions(3, 20), [['templates/partials/card.html.twig', 0]]);
     // `body` is not in layout.html.twig: it comes from base.html.twig, two levels up.
     assert.deepStrictEqual(await definitions(2, 11), [['templates/base.html.twig', 3]]);
+    // Opening the parents would run Twig-CS-Fixer on them.
+    assert.ok(!vscode.workspace.textDocuments.some((d) => d.uri.path.endsWith('/templates/base.html.twig')), 'the parent template was opened');
   },
   async 'Completes, hovers and goes to PHP attributes of typed variables (Intelephense)'() {
     const root = vscode.workspace.workspaceFolders[0].uri;

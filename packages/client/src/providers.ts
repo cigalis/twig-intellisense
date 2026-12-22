@@ -3,7 +3,7 @@ import * as vscode from 'vscode';
 import { symfonyFor } from './symfony/console.ts';
 import { mergeEntries, templatePaths, type Route } from './symfony/debug.ts';
 import { phpTypes } from './php/phpTypes.ts';
-import { templateOf, usageOf } from './project.ts';
+import { positionAt, templateAt, templateOf, usageOf } from './project.ts';
 import { contextAt, openBlockAt, parentNames, regionAt, type Context } from './twig/context.ts';
 import { FILTERS, FUNCTIONS, PAIRED_TAGS, TAGS, TESTS, type Entry } from './twig/core.ts';
 import { activeParameter, callAt, parametersOf } from './twig/signature.ts';
@@ -270,11 +270,10 @@ async function findParentBlock(template: Template, name: string, seen: Set<strin
     for (const uri of await findTemplates(parentName, from)) {
       if (seen.has(uri.toString()) || seen.size > 20) continue;
       seen.add(uri.toString());
-      const parent = await vscode.workspace.openTextDocument(uri);
-      const parentTemplate = templateOf(parent);
+      const parentTemplate = await templateAt(uri);
       const block = [...walk(parentTemplate.blocks)].find((b) => b.tag === 'block' && b.name === name);
       if (block?.nameStart !== undefined) {
-        return [new vscode.Location(uri, parent.positionAt(block.nameStart))];
+        return [new vscode.Location(uri, positionAt(parentTemplate.text, block.nameStart))];
       }
       const found = await findParentBlock(parentTemplate, name, seen, from);
       if (found.length) return found;
