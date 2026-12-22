@@ -321,6 +321,16 @@ function topParts(code: string): string[] {
   return parts;
 }
 
+/** The argument named `name` (`name: value` or `name = value`), else the positional one at `index`, without its label. */
+function argument(args: string[], name: string, index: number): string | undefined {
+  const labeled = args.map((arg) => {
+    const label = /^(\w+)\s*(?::|=(?![=>]))\s*/.exec(arg);
+    return { name: label?.[1], value: arg.slice(label?.[0].length ?? 0) };
+  });
+  const found = labeled.find((a) => a.name === name) ?? labeled[index];
+  return found && (!found.name || found.name === name) ? found.value : undefined;
+}
+
 /** Variables of the hash literal that starts `code`: `{user: user, 'title': page.title, item}`. */
 function hashVariables(code: string): Map<string, string[] | undefined> {
   const variables = new Map<string, string[] | undefined>();
@@ -355,9 +365,9 @@ export function includesOf(template: Template): Include[] {
       const args = topParts(code.slice(call.index + call[0].length));
       found.push({
         start: region.start,
-        names: stringsIn(args[0] ?? ''),
-        variables: hashVariables(args[1] ?? ''),
-        only: args[2] === 'false' || args.some((a) => /^with_context\s*=\s*false$/.test(a)),
+        names: stringsIn(argument(args, 'template', 0) ?? ''),
+        variables: hashVariables(argument(args, 'variables', 1) ?? ''),
+        only: argument(args, 'with_context', 2) === 'false',
       });
     }
   }

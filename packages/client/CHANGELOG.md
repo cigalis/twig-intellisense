@@ -7,6 +7,7 @@ All notable changes to this extension are documented here. The format follows [K
 ### Fixed
 - With PHP in Docker, saving files quickly no longer piles up PHP processes in the container: Symfony's console and Twig-CS-Fixer finish their run before the next one starts.
 - Changing `twigIntellisense.symfony.console` reads the controllers next to the new console at once: variables typed from them no longer need a window reload.
+- Variables passed by `include()` with named arguments (`variables: {…}`, `with_context: false`) are read, with `:` or `=`.
 
 ## [0.1.2] - 2026-12-22
 

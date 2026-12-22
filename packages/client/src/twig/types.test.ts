@@ -162,7 +162,11 @@ test('reads include tags and calls', () => {
 {% embed 'd.html.twig' with vars %}{% endembed %}
 {{ include('e.html.twig', {u: users|first, x: f(a, 'with, only')}, false) }}
 {{ include('f.html.twig', with_context = false) ~ include("g.html.twig") }}
-{# include('comment.html.twig') #}{{ user.include('h') }}`);
+{# include('comment.html.twig') #}{{ user.include('h') }}
+{{ include('i.html.twig', {user}, with_context: false) }}
+{{ include('j.html.twig', variables: {u: user}) }}
+{{ include(with_context = false, variables = {u: user}, template = 'k.html.twig') }}
+{{ include(a == 'x' ? 'l.html.twig' : 'm.html.twig', ignore_missing: true) }}`);
   assert.deepEqual(includesOf(template).map((i) => [template.text.slice(i.start, i.start + 3), i.names, [...i.variables], i.only]), [
     ['{% ', ['a.html.twig'], [], false],
     ['{% ', ['b.html.twig', 'c.html.twig'], [['user', ['user']], ['title', ['page', 'title']], ['n', undefined], ['item', ['item']]], true],
@@ -170,6 +174,10 @@ test('reads include tags and calls', () => {
     ['{{ ', ['e.html.twig'], [['u', undefined], ['x', ['f']]], true],
     ['{{ ', ['f.html.twig'], [], true],
     ['{{ ', ['g.html.twig'], [], false],
+    ['{{ ', ['i.html.twig'], [['user', ['user']]], true],
+    ['{{ ', ['j.html.twig'], [['u', ['user']]], false],
+    ['{{ ', ['k.html.twig'], [['u', ['user']]], true],
+    ['{{ ', ['x', 'l.html.twig', 'm.html.twig'], [], false],
   ]);
 });
 
