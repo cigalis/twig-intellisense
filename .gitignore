@@ -4,3 +4,4 @@ out/
 *.vsix
 .vscode-test/
 .claude/worktrees/
+.DS_Store
