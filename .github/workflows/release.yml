@@ -14,19 +14,16 @@ permissions:
   contents: read
 
 jobs:
-  publish:
+  # Runs the dev dependencies, a downloaded VS Code and Intelephense: no access to the publishing token.
+  build:
     runs-on: ubuntu-latest
-    environment: marketplace
-    permissions:
-      contents: read
-      id-token: write
     defaults:
       run:
         working-directory: packages/client
     steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: lts/*
           cache: pnpm
@@ -36,5 +33,33 @@ jobs:
       - run: pnpm test
       - run: xvfb-run -a pnpm test:e2e
       - run: pnpm package --out extension.vsix
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vsix
+          path: packages/client/extension.vsix
+          if-no-files-found: error
+
+  # Only installs the publishing tools and publishes the tested package.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: marketplace
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: packages/client
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vsix
+          path: packages/client
       - run: pnpm exec vsce publish --oidc --no-dependencies --skip-duplicate --packagePath extension.vsix
       - run: pnpm exec ovsx publish --trusted-publishing --no-dependencies --skip-duplicate --packagePath extension.vsix
