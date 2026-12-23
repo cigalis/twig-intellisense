@@ -43,6 +43,16 @@ test('detects attributes and their receiver chain', () => {
   assert.equal(at("{{ 'a'.¦ }}"), undefined);
 });
 
+test('tells hash keys and argument names from variables', () => {
+  assert.equal(at('{{ {ti¦tle: 1} }}'), undefined);
+  assert.equal(at('{{ {a, title¦ : 1} }}'), undefined);
+  assert.equal(at('{{ f(title¦: 1) }}'), undefined);
+  assert.deepEqual(at('{{ {title¦} }}'), { kind: 'function', word: 'title' });
+  assert.deepEqual(at('{{ {a: title¦} }}'), { kind: 'function', word: 'title' });
+  assert.deepEqual(at('{{ a ? title¦ : 1 }}'), { kind: 'function', word: 'title' });
+  assert.deepEqual(at("{% types {title¦: 'string'} %}"), { kind: 'function', word: 'title' });
+});
+
 test('ignores comments and HTML', () => {
   assert.equal(at('{# na¦ #}'), undefined);
   assert.equal(at('<p>na¦</p>'), undefined);

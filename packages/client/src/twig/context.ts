@@ -52,6 +52,8 @@ export function contextAt(template: Template, offset: number): Context | undefin
     return receiver && { kind: 'attribute', start, region, receiver };
   }
   if (/\d$/.test(head)) return undefined; // number
+  // A hash key or an argument's name (`{title: 1}`, `f(title: 1)`), not a variable, except in `{% types {title: '…'} %}`.
+  if (region.tag !== 'types' && /[{(,]\s*$/.test(head) && /^\w*\s*:/.test(text.slice(offset, region.contentEnd))) return undefined;
   return { kind: 'function', start, region };
 }
 
