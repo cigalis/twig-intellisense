@@ -17,6 +17,7 @@ All notable changes to this extension are documented here. The format follows [K
 - No more false error on `{% block name %}`, `{% set name %}` and `{% trans %}` with an inline `#` comment in the tag.
 - Hovering a hash key or the name of an argument no longer shows the type of a variable with the same name.
 - Route parameters called `constructor` or `toString` no longer show an `undefined` default value.
+- Variables and attributes with accented names, such as `prénom.nom`, are read whole: completion no longer uses the type of another variable (`nom`).
 
 ## [0.1.2] - 2026-12-22
 

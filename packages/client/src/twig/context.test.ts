@@ -43,6 +43,13 @@ test('detects attributes and their receiver chain', () => {
   assert.equal(at("{{ 'a'.¦ }}"), undefined);
 });
 
+test('reads non-ASCII names whole', () => {
+  assert.deepEqual(at('{{ prénom.no¦ }}'), { kind: 'attribute', word: 'no', receiver: ['prénom'] });
+  assert.deepEqual(at('{{ user.prén¦ }}'), { kind: 'attribute', word: 'prén', receiver: ['user'] });
+  assert.deepEqual(at('{{ pré¦ }}'), { kind: 'function', word: 'pré' });
+  assert.equal(at('{{ {pré¦nom: 1} }}'), undefined);
+});
+
 test('tells hash keys and argument names from variables', () => {
   assert.equal(at('{{ {ti¦tle: 1} }}'), undefined);
   assert.equal(at('{{ {a, title¦ : 1} }}'), undefined);

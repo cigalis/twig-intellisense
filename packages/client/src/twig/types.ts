@@ -1,3 +1,4 @@
+import { LEADING_NAME, NAME, NAME_CHAR, TRAILING_NAME } from './lexer.ts';
 import { walk, type Template } from './structure.ts';
 
 /** A public member of a PHP class. `L` is the editor's location type. */
@@ -40,13 +41,15 @@ export interface Typed<L = unknown> {
   from?: PhpClass<L>;
 }
 
+const DECLARATION = new RegExp(`(${NAME})\\??\\s*:\\s*(['"])((?:\\\\.|(?!\\2).)*)\\2`, 'g');
+
 /** Variables and their types from `{% types {user: '\\App\\Entity\\User', items?: '…'} %}` tags. */
 export function declaredTypes(template: Template): Map<string, string> {
   const types = new Map<string, string>();
   for (const region of template.regions) {
     if (region.tag !== 'types') continue;
     const code = template.text.slice(region.tagStart + 5, region.contentEnd);
-    for (const m of code.matchAll(/([a-zA-Z_]\w*)\??\s*:\s*(['"])((?:\\.|(?!\2).)*)\2/g)) {
+    for (const m of code.matchAll(DECLARATION)) {
       types.set(m[1], m[3].replace(/\\\\/g, '\\'));
     }
   }
@@ -57,7 +60,7 @@ export function declaredTypes(template: Template): Map<string, string> {
 export function parseChain(source: string): string[] | undefined {
   const code = maskStrings(source); // brackets in strings do not count
   const names: string[] = [];
-  const re = /\s*([a-zA-Z_]\w*)\s*/y;
+  const re = new RegExp(`\\s*(${NAME})\\s*`, 'y');
   let i = 0;
   for (;;) {
     re.lastIndex = i;
@@ -104,8 +107,8 @@ export function chainBefore(source: string): string[] | undefined {
       }
       skipSpaces();
     }
-    const m = /[a-zA-Z_]\w*$/.exec(code.slice(0, i));
-    if (!m || /\w/.test(code[m.index - 1] ?? '')) return undefined;
+    const m = TRAILING_NAME.exec(code.slice(0, i));
+    if (!m || NAME_CHAR.test(code[m.index - 1] ?? '')) return undefined;
     names.unshift(m[0]);
     i = m.index;
     skipSpaces();
@@ -206,7 +209,7 @@ export function attributeNames<L>(cls: PhpClass<L>): Map<string, PhpMember<L>> {
   const members = cls.members.filter((m) => !m.name.startsWith('__'));
   for (const member of members.filter((m) => m.kind === 'property')) names.set(member.name, member);
   for (const member of members.filter((m) => m.kind === 'method')) {
-    const getter = /^(?:get|is|has)([A-Z_]\w*)$/.exec(member.name);
+    const getter = /^(?:get|is|has)([A-Z_][\w\x7f-\uffff]*)$/.exec(member.name);
     if (getter && !member.parameters) {
       // `getURLPath` → `urlPath`, `getFullName` → `fullName`
       const name = getter[1].replace(/^[A-Z]+(?=[A-Z][a-z]|$)|^[A-Z]/, (s) => s.toLowerCase());
@@ -242,6 +245,9 @@ export async function typeOf<L>(template: Template, offset: number, names: strin
   return types;
 }
 
+const SET = new RegExp(`^\\s*set\\s+(${NAME})\\s*(?:=([\\s\\S]*))?$`);
+const FOR = new RegExp(`^\\s*for\\s+(?:(${NAME})\\s*,\\s*)?(${NAME})\\s+in\\s+([\\s\\S]*)$`);
+
 /** Types without duplicates; class names count with the file they are relative to. */
 function unique<L>(types: Typed<L>[]): Typed<L>[] {
   const keys = new Set<string>();
@@ -264,18 +270,18 @@ async function variableTypes<L>(template: Template, offset: number, name: string
 
   for (const region of template.regions) {
     if (region.tag !== 'set' || region.end > offset) continue;
-    const set = /^\s*set\s+([a-zA-Z_]\w*)\s*(?:=([\s\S]*))?$/.exec(template.text.slice(region.contentStart, region.contentEnd));
+    const set = SET.exec(template.text.slice(region.contentStart, region.contentEnd));
     if (set?.[1] !== name) continue;
     const chain = set[2] !== undefined && parseChain(set[2]);
     if (chain) declare(region.start, () => typeOf(template, region.start, chain, php, outer, depth + 1));
     // A value we cannot read (`users|first`, a `set` block) replaces the variable, unless it is derived from it (`items|slice(1)`).
-    else if (!new RegExp(`^\\s*${name}\\b`).test(set[2] ?? '')) declare(region.start, unknown);
+    else if (LEADING_NAME.exec(set[2] ?? '')?.[1] !== name) declare(region.start, unknown);
   }
   for (const block of walk(template.blocks)) {
     const end = block.close?.start ?? block.end ?? Infinity;
     if (block.tag !== 'for' || offset < block.open.end || offset > end) continue;
     const open = block.open;
-    const loop = /^\s*for\s+(?:([a-zA-Z_]\w*)\s*,\s*)?([a-zA-Z_]\w*)\s+in\s+([\s\S]*)$/.exec(template.text.slice(open.contentStart, open.contentEnd));
+    const loop = FOR.exec(template.text.slice(open.contentStart, open.contentEnd));
     if (!loop || (loop[1] !== name && loop[2] !== name)) continue;
     const chain = loop[2] === name && parseChain(loop[3]);
     if (!chain) declare(open.start, unknown);
@@ -339,7 +345,7 @@ function hashVariables(code: string): Map<string, string[] | undefined> {
   const variables = new Map<string, string[] | undefined>();
   const hash = /^\s*\{/.exec(code);
   for (const part of hash ? topParts(code.slice(hash[0].length)) : []) {
-    const m = /^(?:(['"])(\w+)\1|(\w+))\s*(?::\s*([\s\S]*))?$/.exec(part);
+    const m = /^(?:(['"])([\w\x7f-\uffff]+)\1|([\w\x7f-\uffff]+))\s*(?::\s*([\s\S]*))?$/.exec(part);
     const name = m && (m[2] ?? m[3]);
     if (name) variables.set(name, m[4] === undefined ? [name] : parseChain(m[4]));
   }

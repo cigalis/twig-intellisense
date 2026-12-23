@@ -1,4 +1,4 @@
-import type { Region } from './lexer.ts';
+import { TRAILING_NAME, type Region } from './lexer.ts';
 import { walk, type Block, type Template } from './structure.ts';
 import { chainBefore } from './types.ts';
 
@@ -37,7 +37,7 @@ export function contextAt(template: Template, offset: number): Context | undefin
     return { kind: 'string', start, end, value: text.slice(start, end), region, templateReference, routeReference };
   }
 
-  const word = /[a-zA-Z_]\w*$/.exec(before)?.[0] ?? '';
+  const word = TRAILING_NAME.exec(before)?.[0] ?? '';
   const start = offset - word.length;
   const head = before.slice(0, before.length - word.length);
   if (region.kind === 'statement' && /^\s*$/.test(head)) {
@@ -53,7 +53,7 @@ export function contextAt(template: Template, offset: number): Context | undefin
   }
   if (/\d$/.test(head)) return undefined; // number
   // A hash key or an argument's name (`{title: 1}`, `f(title: 1)`), not a variable, except in `{% types {title: '…'} %}`.
-  if (region.tag !== 'types' && /[{(,]\s*$/.test(head) && /^\w*\s*:/.test(text.slice(offset, region.contentEnd))) return undefined;
+  if (region.tag !== 'types' && /[{(,]\s*$/.test(head) && /^[\w\x7f-\uffff]*\s*:/.test(text.slice(offset, region.contentEnd))) return undefined;
   return { kind: 'function', start, region };
 }
 

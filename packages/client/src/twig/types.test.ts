@@ -125,6 +125,14 @@ test('types variables from {% types %}, set and for', async () => {
   assert.equal(await typeAt(`{% types {items: 'array<\\\\App\\\\Entity\\\\Order>'} %}{% for x in items %}{{ ¦ }}{% endfor %}`, 'x.reference'), 'string');
 });
 
+test('types variables with non-ASCII names', async () => {
+  const types = "{% types {employé: '\\\\App\\\\Entity\\\\User'} %}";
+  assert.equal(await typeAt(`${types}{% set prénom = employé.address %}{{ ¦ }}`, 'prénom'), await typeAt(`${types}{{ ¦ }}`, 'employé.address'));
+  assert.ok(await typeAt(`${types}{{ ¦ }}`, 'employé.address'));
+  assert.equal(await typeAt(`${types}{% for été in employé.orders %}{{ ¦ }}{% endfor %}`, 'été'), await typeAt(`${types}{% for o in employé.orders %}{{ ¦ }}{% endfor %}`, 'o'));
+  assert.deepEqual([...includesOf(parse("{{ include('a', {employé: user, 'été': user.x}) }}"))[0].variables], [['employé', ['user']], ['été', ['user', 'x']]]);
+});
+
 test('resolves $this, parent and trait members', async () => {
   const types = `{% types {user: '\\\\App\\\\Entity\\\\User'} %}{{ ¦ }}`;
   assert.equal(await typeAt(types, 'user.setName.email'), 'string');

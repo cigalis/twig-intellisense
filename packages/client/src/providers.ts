@@ -6,9 +6,12 @@ import { phpTypes } from './php/phpTypes.ts';
 import { positionAt, templateAt, templateOf, usageOf } from './project.ts';
 import { contextAt, lacksEndTag, openBlockAt, parentNames, regionAt, type Context } from './twig/context.ts';
 import { FILTERS, FUNCTIONS, PAIRED_TAGS, TAGS, TESTS, type Entry } from './twig/core.ts';
+import { NAME } from './twig/lexer.ts';
 import { activeParameter, callAt, parametersOf } from './twig/signature.ts';
 import { walk, type Template } from './twig/structure.ts';
 import { attributeNames, classFor, findMember, outerVariables, typeOf, type PhpClass, type PhpMember } from './twig/types.ts';
+
+const WORD = new RegExp(NAME);
 
 type StringContext = Extract<Context, { kind: 'string' }>;
 
@@ -52,7 +55,7 @@ async function receiverClasses(document: vscode.TextDocument, template: Template
 
 /** The PHP members of the attribute under `position` (`email` in `user.email`), with its range. */
 async function membersAt(document: vscode.TextDocument, position: vscode.Position) {
-  const range = document.getWordRangeAtPosition(position, /[a-zA-Z_]\w*/);
+  const range = document.getWordRangeAtPosition(position, WORD);
   if (!range) return undefined;
   const template = templateOf(document);
   const context = contextAt(template, document.offsetAt(range.end));
@@ -172,7 +175,7 @@ export const hoverProvider: vscode.HoverProvider = {
       const range = new vscode.Range(document.positionAt(string.start), document.positionAt(string.end));
       return route ? new vscode.Hover(routeDocumentation(route), range) : undefined;
     }
-    const range = document.getWordRangeAtPosition(position, /[a-zA-Z_]\w*/);
+    const range = document.getWordRangeAtPosition(position, WORD);
     if (!range) return undefined;
     const context = contextAt(template, document.offsetAt(range.end));
     if (!context || context.kind === 'string') return undefined;

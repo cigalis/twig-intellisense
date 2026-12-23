@@ -158,7 +158,7 @@ function arrayVariables(php: string, code: string, range: [number, number]): { n
   if (!array || array[1] !== range[1]) return [];
   const open = code.indexOf(code[range[0]] === '[' ? '[' : '(', range[0]);
   return argumentsAt(code, open).flatMap(([from, to]) => {
-    const key = /^(['"])(\w+)\1\s*=>\s*/.exec(php.slice(from, to));
+    const key = /^(['"])([\w\x7f-\uffff]+)\1\s*=>\s*/.exec(php.slice(from, to));
     const offset = key ? valueOffset(code, from + key[0].length, to) : undefined;
     return offset === undefined ? [] : [{ name: key![2], offset }];
   });

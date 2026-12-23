@@ -38,6 +38,10 @@ class C extends AbstractController {
   ]);
 });
 
+test('reads non-ASCII variable names', () => {
+  assert.deepEqual(scan(`<?php $this->render('a.html.twig', ['employé' => $user]);`), [['a.html.twig', 'employé', '$user']]);
+});
+
 test('takes the third argument of renderBlock', () => {
   assert.deepEqual(scan(`<?php $this->renderBlock('a.html.twig', 'body', ['x' => $x]); $twig->renderBlockView('b.html.twig', 'b', ['y' => $y]);`), [
     ['a.html.twig', 'x', '$x'],
