@@ -114,14 +114,14 @@
   "wordPattern": "(-?\\d*\\.\\d\\w*)|([^\\`\\~\\!\\@\\$\\^\\&\\*\\(\\)\\=\\+\\[\\{\\]\\}\\\\\\|\\;\\:\\'\\\"\\,\\.\\<\\>\\/\\s]+)",
   "onEnterRules": [
     {
-      "beforeText": "^\\s*\\{%[-~]?\\s*(?:(?:if|elseif|else|for|macro|embed|apply|autoescape|with|sandbox|cache|guard|verbatim|raw|filter|spaceless|trans)\\b(?:(?!%\\}).)*|block\\s+\\w+\\s*|set\\s+\\w+\\s*)[-~]?%\\}\\s*$",
+      "beforeText": "^\\s*\\{%[-~]?\\s*(?:(?:if|elseif|else|for|macro|embed|apply|autoescape|with|sandbox|cache|guard|verbatim|raw|filter|spaceless|stopwatch|trans)\\b(?:(?!%\\}).)*|block\\s+\\w+\\s*|set\\s+\\w+\\s*)[-~]?%\\}\\s*$",
       "afterText": "^\\s*\\{%[-~]?\\s*(?:end\\w+|else|elseif)\\b",
       "action": {
         "indent": "indentOutdent"
       }
     },
     {
-      "beforeText": "^\\s*\\{%[-~]?\\s*(?:(?:if|elseif|else|for|macro|embed|apply|autoescape|with|sandbox|cache|guard|verbatim|raw|filter|spaceless|trans)\\b(?:(?!%\\}).)*|block\\s+\\w+\\s*|set\\s+\\w+\\s*)[-~]?%\\}\\s*$",
+      "beforeText": "^\\s*\\{%[-~]?\\s*(?:(?:if|elseif|else|for|macro|embed|apply|autoescape|with|sandbox|cache|guard|verbatim|raw|filter|spaceless|stopwatch|trans)\\b(?:(?!%\\}).)*|block\\s+\\w+\\s*|set\\s+\\w+\\s*)[-~]?%\\}\\s*$",
       "action": {
         "indent": "indent"
       }
@@ -150,7 +150,7 @@
     }
   ],
   "indentationRules": {
-    "increaseIndentPattern": "(?:<(?!\\?|(?:area|base|br|col|frame|hr|html|img|input|keygen|link|menuitem|meta|param|source|track|wbr)\\b|[^>]*\\/>)([-_\\.A-Za-z0-9]+)(?=\\s|>)\\b[^>]*>(?!.*<\\/\\1>)|<!--(?!.*-->)|\\{[^}\"']*$)|(?:^\\s*\\{%[-~]?\\s*(?:(?:if|elseif|else|for|macro|embed|apply|autoescape|with|sandbox|cache|guard|verbatim|raw|filter|spaceless|trans)\\b|block\\s+\\w+\\s*[-~]?%\\}|set\\s+\\w+\\s*[-~]?%\\})(?!.*\\{%[-~]?\\s*end).*$)",
+    "increaseIndentPattern": "(?:<(?!\\?|(?:area|base|br|col|frame|hr|html|img|input|keygen|link|menuitem|meta|param|source|track|wbr)\\b|[^>]*\\/>)([-_\\.A-Za-z0-9]+)(?=\\s|>)\\b[^>]*>(?!.*<\\/\\1>)|<!--(?!.*-->)|\\{[^}\"']*$)|(?:^\\s*\\{%[-~]?\\s*(?:(?:if|elseif|else|for|macro|embed|apply|autoescape|with|sandbox|cache|guard|verbatim|raw|filter|spaceless|stopwatch|trans)\\b|block\\s+\\w+\\s*[-~]?%\\}|set\\s+\\w+\\s*[-~]?%\\})(?!.*\\{%[-~]?\\s*end).*$)",
     "decreaseIndentPattern": "(?:^\\s*(<\\/(?!html)[-_\\.A-Za-z0-9]+\\b[^>]*>|-->|\\}))|(?:^\\s*\\{%[-~]?\\s*(?:end\\w+|else|elseif)\\b)"
   }
 }

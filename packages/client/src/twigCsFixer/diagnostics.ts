@@ -36,6 +36,8 @@ function toDiagnostic(document: vscode.TextDocument, violation: CsViolation): vs
 export function watchTwigCsFixer(context: vscode.ExtensionContext, log: vscode.OutputChannel): void {
   const collection = vscode.languages.createDiagnosticCollection('twig-cs-fixer');
   const running = new Map<string, ChildProcess>();
+  /** Documents to lint again once their current run ends. */
+  const outdated = new Set<string>();
 
   const lint = (document: vscode.TextDocument) => {
     if (document.languageId !== 'twig' || document.uri.scheme !== 'file' || document.isDirty || !vscode.workspace.isTrusted) return;
@@ -47,15 +49,23 @@ export function watchTwigCsFixer(context: vscode.ExtensionContext, log: vscode.O
     const [php = 'php', ...phpArgs] = config.get<string[]>('phpCommand') ?? [];
 
     const key = document.uri.toString();
-    running.get(key)?.kill();
+    // One run at a time per file: killing `docker compose exec` leaves PHP running in the container.
+    if (running.has(key)) {
+      outdated.add(key);
+      return;
+    }
     // Twig-CS-Fixer has no stdin mode: it lints the saved file (hence no run on dirty documents).
     // Paths are relative to the folder, so they also hold in a container whose working directory is the project.
     // `--no-cache` keeps it from writing into the project; `--debug` adds rule names.
     const file = path.relative(root, document.uri.fsPath).split(path.sep).join('/');
     const args = [...phpArgs, '-d', 'display_errors=stderr', 'vendor/bin/twig-cs-fixer', 'lint', '--no-cache', '--debug', '--report=github', file];
     const child = execFile(php, args, { cwd: root, timeout: 30_000, maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) => {
-      if (running.get(key) !== child) return; // a newer run replaced this one
+      if (running.get(key) !== child) return; // the document was closed
       running.delete(key);
+      if (outdated.delete(key)) {
+        lint(document);
+        return;
+      }
       const violations = parseGithubReport(stdout);
       // Exit code 1 means that errors were found; with none, it is a failure, e.g. `docker compose exec` on a stopped service.
       if (error && (error.code !== 1 || violations.length === 0)) {
@@ -81,6 +91,7 @@ export function watchTwigCsFixer(context: vscode.ExtensionContext, log: vscode.O
       const key = document.uri.toString();
       running.get(key)?.kill();
       running.delete(key);
+      outdated.delete(key);
       collection.delete(document.uri);
     }),
     vscode.workspace.onDidChangeConfiguration((e) => e.affectsConfiguration('twigIntellisense') && lintAll()),

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { contextAt, openBlockAt, parentNames } from './context.ts';
+import { contextAt, lacksEndTag, openBlockAt, parentNames } from './context.ts';
 import { parse } from './structure.ts';
 
 /** Parses `text` with a `|` cursor marker and returns the context at the cursor. */
@@ -41,6 +41,23 @@ test('detects attributes and their receiver chain', () => {
   assert.equal(at('{{ 1.5¦ }}'), undefined);
   assert.equal(at('{{ 1..¦ }}'), undefined);
   assert.equal(at("{{ 'a'.¦ }}"), undefined);
+});
+
+test('reads non-ASCII names whole', () => {
+  assert.deepEqual(at('{{ prénom.no¦ }}'), { kind: 'attribute', word: 'no', receiver: ['prénom'] });
+  assert.deepEqual(at('{{ user.prén¦ }}'), { kind: 'attribute', word: 'prén', receiver: ['user'] });
+  assert.deepEqual(at('{{ pré¦ }}'), { kind: 'function', word: 'pré' });
+  assert.equal(at('{{ {pré¦nom: 1} }}'), undefined);
+});
+
+test('tells hash keys and argument names from variables', () => {
+  assert.equal(at('{{ {ti¦tle: 1} }}'), undefined);
+  assert.equal(at('{{ {a, title¦ : 1} }}'), undefined);
+  assert.equal(at('{{ f(title¦: 1) }}'), undefined);
+  assert.deepEqual(at('{{ {title¦} }}'), { kind: 'function', word: 'title' });
+  assert.deepEqual(at('{{ {a: title¦} }}'), { kind: 'function', word: 'title' });
+  assert.deepEqual(at('{{ a ? title¦ : 1 }}'), { kind: 'function', word: 'title' });
+  assert.deepEqual(at("{% types {title¦: 'string'} %}"), { kind: 'function', word: 'title' });
 });
 
 test('ignores comments and HTML', () => {
@@ -86,6 +103,16 @@ test('finds the innermost open block', () => {
   // `endif` also ends the unclosed `for` inside it.
   const cut = '{% block b %}{% if a %}{% for x in y %}{% endif %}¦';
   assert.equal(openBlockAt(parse(cut.replace('¦', '')), cut.indexOf('¦'))?.tag, 'block');
+});
+
+test('tells whether the innermost block lacks its end tag', () => {
+  const lacks = (source: string) => lacksEndTag(parse(source.replace('¦', '')), source.indexOf('¦'));
+  assert.equal(lacks('{% if x %}¦'), true);
+  assert.equal(lacks('{% if x %}¦{% endif %}'), false);
+  assert.equal(lacks('{% if x %}{% if y %}¦{% endif %}'), true);
+  assert.equal(lacks('{% for x in y %}{% if x %}¦{% endif %}'), false);
+  assert.equal(lacks('{% if x %}{% for y in z %}¦{% endif %}'), true);
+  assert.equal(lacks('¦'), false);
 });
 
 test('reads parent template names', () => {

@@ -190,6 +190,10 @@ const tests = {
     const editor = await editorWith('{% for x in y %}{% if x %}{% e %}', 30);
     const end = (await completionItems(editor)).find((i) => i.preselect);
     assert.strictEqual(end && label(end), 'endif');
+    await closeAll();
+    const closed = await editorWith('{% if x %}{% e %}{% endif %}', 14);
+    const items = await completionItems(closed);
+    assert.ok(items.some((i) => label(i) === 'endif') && !items.some((i) => i.preselect), 'a second "endif" is suggested first');
   },
   async 'Completes filters, tests and functions'() {
     for (const [content, offset, expected] of [['{{ name| }}', 8, 'upper'], ['{% if a is  %}', 11, 'defined'], ['{{ ra }}', 5, 'range']]) {
@@ -322,6 +326,28 @@ const tests = {
     }
     await poll(async () => assert.ok(!(await hasRoute()), 'the removed route is still there'));
   },
+  async 'Lets a console run end before the next one starts'() {
+    requirePhp();
+    const root = vscode.workspace.workspaceFolders[0].uri;
+    const slow = vscode.Uri.joinPath(root, 'e2e-console-slow');
+    const file = vscode.Uri.joinPath(root, 'config/e2e-routes.json');
+    const editor = await editorWith("{{ path('') }}", 9);
+    const hasRoute = async (name) => (await completionItems(editor, "'")).some((i) => label(i) === name);
+    const runs = async () => Buffer.from(await vscode.workspace.fs.readFile(slow)).toString().trim();
+    const writeRoute = (name) => vscode.workspace.fs.writeFile(file, Buffer.from(JSON.stringify({ [name]: { path: '/slow', method: 'GET' } })));
+    try {
+      await vscode.workspace.fs.writeFile(slow, Buffer.from(''));
+      await writeRoute('e2e_first');
+      await poll(async () => assert.strictEqual(await runs(), 'start'));
+      await writeRoute('e2e_second'); // its run is due while the first one sleeps
+      await poll(async () => assert.strictEqual(await runs(), 'start end start end'), 20000);
+      await poll(async () => assert.ok(await hasRoute('e2e_second'), 'the last change was not read'));
+    } finally {
+      await vscode.workspace.fs.delete(slow);
+      await vscode.workspace.fs.delete(vscode.Uri.joinPath(file, '..'), { recursive: true });
+    }
+    await poll(async () => assert.ok(!(await hasRoute('e2e_second')), 'the removed route is still there'));
+  },
   async 'Goes to @Namespace templates'() {
     requirePhp();
     const editor = await editorWith("{% include '@Admin/dashboard/index.html.twig' %}", 20);
@@ -341,6 +367,8 @@ const tests = {
     assert.deepStrictEqual(await definitions(3, 20), [['templates/partials/card.html.twig', 0]]);
     // `body` is not in layout.html.twig: it comes from base.html.twig, two levels up.
     assert.deepStrictEqual(await definitions(2, 11), [['templates/base.html.twig', 3]]);
+    // Opening the parents would run Twig-CS-Fixer on them.
+    assert.ok(!vscode.workspace.textDocuments.some((d) => d.uri.path.endsWith('/templates/base.html.twig')), 'the parent template was opened');
   },
   async 'Completes, hovers and goes to PHP attributes of typed variables (Intelephense)'() {
     const root = vscode.workspace.workspaceFolders[0].uri;
@@ -414,6 +442,21 @@ const tests = {
     const details = await open('_details.html.twig');
     await has(details, '{{ member.', 'fullName', 'permissions');
     await has(details, '{{ user.', 'fullName');
+  },
+  async 'Reads other controllers when the console setting changes (Intelephense)'() {
+    const uri = vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, 'templates/report/show.html.twig');
+    const editor = await vscode.window.showTextDocument(uri);
+    editor.selection = new vscode.Selection(0, 12, 0, 12); // after `order.`
+    const typed = async () => (await completionItems(editor, '.')).some((i) => label(i) === 'reference');
+    const settings = vscode.workspace.getConfiguration('twigIntellisense');
+    assert.ok(!(await typed()), 'app/src is read with the default console');
+    try {
+      await settings.update('symfony.console', 'app/bin/console', vscode.ConfigurationTarget.Global);
+      await poll(async () => assert.ok(await typed(), 'app/src was not read'), 60000, 2000);
+    } finally {
+      await settings.update('symfony.console', undefined, vscode.ConfigurationTarget.Global);
+    }
+    await poll(async () => assert.ok(!(await typed()), 'app/src is still used'));
   },
 };
 

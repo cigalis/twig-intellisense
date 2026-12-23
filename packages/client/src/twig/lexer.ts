@@ -18,9 +18,11 @@ export interface Region {
 export const NAME = '[a-zA-Z_\\x7f-\\uffff][\\w\\x7f-\\uffff]*';
 /** The name at the start of a tag's content or arguments, after whitespace. */
 export const LEADING_NAME = new RegExp(`^\\s*(${NAME})`);
+/** The name that ends some code, such as the word before the cursor. */
+export const TRAILING_NAME = new RegExp(`${NAME}$`);
 const OPEN = /\{([{%#])([-~]?)/g;
 const RAW_TAGS = new Set(['verbatim', 'raw']);
-const NAME_CHAR = /[\w\x7f-\uffff]/;
+export const NAME_CHAR = /[\w\x7f-\uffff]/;
 
 /** Splits a template into Twig regions, like Twig's own lexer, without failing on errors. */
 export function lex(text: string): Region[] {

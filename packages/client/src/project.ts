@@ -41,7 +41,8 @@ function indexed(uri: vscode.Uri): boolean {
   return uri.path.endsWith('.twig') && !/(?:^|\/)(?:node_modules|vendor|var)\//.test(relative);
 }
 
-const positionAt = (text: string, offset: number) => {
+/** Like `TextDocument.positionAt`, for the text of a file that is not open. */
+export const positionAt = (text: string, offset: number) => {
   const before = text.slice(0, offset);
   return new vscode.Position(before.split('\n').length - 1, offset - before.lastIndexOf('\n') - 1);
 };
@@ -74,7 +75,7 @@ function forget(uri: vscode.Uri): void {
 
 /**
  * Indexes, in the background, the render calls of the project's PHP files and the includes of its Twig files,
- * rescanning changed files after a short delay. Providers only read the index: they never wait for it.
+ * rescanning changed files after a short delay, and folders whose `twigIntellisense.symfony.console` changes. Providers only read the index: they never wait for it.
  */
 export function watchProject(context: vscode.ExtensionContext): void {
   const pending = new Set<string>();
@@ -106,18 +107,29 @@ export function watchProject(context: vscode.ExtensionContext): void {
     watcher.onDidCreate(schedule),
     watcher.onDidDelete(forget),
     vscode.workspace.onDidChangeWorkspaceFolders((e) => void scanFolders(e.added)),
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      const moved = vscode.workspace.workspaceFolders?.filter((folder) => e.affectsConfiguration('twigIntellisense.symfony.console', folder));
+      if (!moved?.length) return;
+      for (const uri of [...renders.keys()].map((key) => vscode.Uri.parse(key))) if (!indexed(uri)) forget(uri);
+      void scanFolders(moved);
+    }),
     { dispose: () => clearTimeout(timer) },
   );
 }
 
-/** A Twig file's template: the open document's, else the file's, parsed once until it changes. */
-async function templateAt(uri: vscode.Uri): Promise<Template> {
-  const key = uri.toString();
-  const open = vscode.workspace.textDocuments.find((d) => d.uri.toString() === key);
-  if (open) return templateOf(open);
+/** A Twig file's template: the open document's, else the file's. */
+export async function templateAt(uri: vscode.Uri): Promise<Template> {
+  const open = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
   // Reading the file, not opening a document: opening one would run Twig-CS-Fixer on it.
+  return open ? templateOf(open) : parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(uri)));
+}
+
+/** The template of a Twig file that includes others: an unopened file is parsed once until it changes. */
+async function includerAt(uri: vscode.Uri): Promise<Template> {
+  const key = uri.toString();
+  if (vscode.workspace.textDocuments.some((d) => d.uri.toString() === key)) return templateAt(uri);
   let template = includers.get(key);
-  if (!template) includers.set(key, (template = parse(new TextDecoder().decode(await vscode.workspace.fs.readFile(uri)))));
+  if (!template) includers.set(key, (template = await templateAt(uri)));
   return template;
 }
 
@@ -135,7 +147,7 @@ export function usageOf(uri: vscode.Uri): Usage<vscode.Location> {
       for (const entry of includes) {
         if (!entry[1].some((name) => names.has(name)) || !inFolder(entry)) continue;
         const parent = vscode.Uri.parse(entry[0]);
-        const template = await templateAt(parent).catch(() => undefined);
+        const template = await includerAt(parent).catch(() => undefined);
         if (!template) continue;
         for (const include of includesOf(template)) {
           if (include.names.some((name) => names.has(name))) found.push({ template, include, usage: usageOf(parent) });

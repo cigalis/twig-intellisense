@@ -11,8 +11,16 @@ export function parseMemberHover(markdown: string): { visible: boolean; type?: s
 /** Top-level `use` imports of a PHP file: alias → fully qualified name. */
 export function parseImports(php: string): Map<string, string> {
   const imports = new Map<string, string>();
-  for (const m of php.matchAll(/^use\s+\\?([\w\\]+)(?:\s+as\s+(\w+))?\s*;/gm)) {
-    imports.set(m[2] ?? m[1].slice(m[1].lastIndexOf('\\') + 1), m[1]);
+  for (const [, statement] of php.matchAll(/^use\s+(?!(?:function|const)\s)([^;()]+);/gm)) {
+    // `use A\{B, C as D};` or `use A, B as C;`
+    const group = /^\\?([\w\\]+\\)\s*\{([^}]*)\}\s*$/.exec(statement);
+    for (const item of (group?.[2] ?? statement).split(',')) {
+      // Not a group's `function f` or `const C`.
+      const m = /^\s*\\?([\w\\]+)(?:\s+as\s+(\w+))?\s*$/.exec(item);
+      if (!m) continue;
+      const name = (group?.[1] ?? '') + m[1];
+      imports.set(m[2] ?? name.slice(name.lastIndexOf('\\') + 1), name);
+    }
   }
   return imports;
 }

@@ -71,6 +71,9 @@ test('parses attribute chains', () => {
   assert.equal(parseChain('a ~ b'), undefined);
   assert.deepEqual(chainBefore('{{ user.getAddress() '), ['user', 'getAddress']);
   assert.equal(chainBefore('x|first'), undefined);
+  // Brackets in strings.
+  assert.deepEqual(parseChain("user.trans(':)').name"), ['user', 'trans', 'name']);
+  assert.deepEqual(chainBefore(`{{ user.trans(':(', ")")`), ['user', 'trans']);
 });
 
 test('finds class and element types', () => {
@@ -122,6 +125,14 @@ test('types variables from {% types %}, set and for', async () => {
   assert.equal(await typeAt(`{% types {items: 'array<\\\\App\\\\Entity\\\\Order>'} %}{% for x in items %}{{ ¦ }}{% endfor %}`, 'x.reference'), 'string');
 });
 
+test('types variables with non-ASCII names', async () => {
+  const types = "{% types {employé: '\\\\App\\\\Entity\\\\User'} %}";
+  assert.equal(await typeAt(`${types}{% set prénom = employé.address %}{{ ¦ }}`, 'prénom'), await typeAt(`${types}{{ ¦ }}`, 'employé.address'));
+  assert.ok(await typeAt(`${types}{{ ¦ }}`, 'employé.address'));
+  assert.equal(await typeAt(`${types}{% for été in employé.orders %}{{ ¦ }}{% endfor %}`, 'été'), await typeAt(`${types}{% for o in employé.orders %}{{ ¦ }}{% endfor %}`, 'o'));
+  assert.deepEqual([...includesOf(parse("{{ include('a', {employé: user, 'été': user.x}) }}"))[0].variables], [['employé', ['user']], ['été', ['user', 'x']]]);
+});
+
 test('resolves $this, parent and trait members', async () => {
   const types = `{% types {user: '\\\\App\\\\Entity\\\\User'} %}{{ ¦ }}`;
   assert.equal(await typeAt(types, 'user.setName.email'), 'string');
@@ -162,7 +173,11 @@ test('reads include tags and calls', () => {
 {% embed 'd.html.twig' with vars %}{% endembed %}
 {{ include('e.html.twig', {u: users|first, x: f(a, 'with, only')}, false) }}
 {{ include('f.html.twig', with_context = false) ~ include("g.html.twig") }}
-{# include('comment.html.twig') #}{{ user.include('h') }}`);
+{# include('comment.html.twig') #}{{ user.include('h') }}
+{{ include('i.html.twig', {user}, with_context: false) }}
+{{ include('j.html.twig', variables: {u: user}) }}
+{{ include(with_context = false, variables = {u: user}, template = 'k.html.twig') }}
+{{ include(a == 'x' ? 'l.html.twig' : 'm.html.twig', ignore_missing: true) }}`);
   assert.deepEqual(includesOf(template).map((i) => [template.text.slice(i.start, i.start + 3), i.names, [...i.variables], i.only]), [
     ['{% ', ['a.html.twig'], [], false],
     ['{% ', ['b.html.twig', 'c.html.twig'], [['user', ['user']], ['title', ['page', 'title']], ['n', undefined], ['item', ['item']]], true],
@@ -170,6 +185,10 @@ test('reads include tags and calls', () => {
     ['{{ ', ['e.html.twig'], [['u', undefined], ['x', ['f']]], true],
     ['{{ ', ['f.html.twig'], [], true],
     ['{{ ', ['g.html.twig'], [], false],
+    ['{{ ', ['i.html.twig'], [['user', ['user']]], true],
+    ['{{ ', ['j.html.twig'], [['u', ['user']]], false],
+    ['{{ ', ['k.html.twig'], [['u', ['user']]], true],
+    ['{{ ', ['x', 'l.html.twig', 'm.html.twig'], [], false],
   ]);
 });
 

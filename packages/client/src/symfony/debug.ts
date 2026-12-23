@@ -71,7 +71,7 @@ export function parseDebugRouter(json: string): Route[] {
 /** Placeholders of a route path (`/blog/{slug}/{page}`), with the default value of the optional ones. */
 export function routeParameters(routePath: string, defaults: Record<string, unknown>): string[] {
   return [...routePath.matchAll(/\{!?(\w+)[^}]*\}/g)].map(([, name]) =>
-    name in defaults ? `${name} = ${JSON.stringify(defaults[name])}` : name,
+    Object.keys(defaults).includes(name) ? `${name} = ${JSON.stringify(defaults[name])}` : name,
   );
 }
 

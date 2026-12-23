@@ -38,6 +38,10 @@ class C extends AbstractController {
   ]);
 });
 
+test('reads non-ASCII variable names', () => {
+  assert.deepEqual(scan(`<?php $this->render('a.html.twig', ['employé' => $user]);`), [['a.html.twig', 'employé', '$user']]);
+});
+
 test('takes the third argument of renderBlock', () => {
   assert.deepEqual(scan(`<?php $this->renderBlock('a.html.twig', 'body', ['x' => $x]); $twig->renderBlockView('b.html.twig', 'b', ['y' => $y]);`), [
     ['a.html.twig', 'x', '$x'],
@@ -144,6 +148,31 @@ $this->render('f.html.twig', response: $response);`), [
     ['c.html.twig', 'c', '$c'],
     ['d.html.twig', 'd', '$d'],
     ['e.html.twig', 'e', '$e'],
+  ]);
+});
+
+test('reads the __invoke() of #[Template] classes', () => {
+  const php = `<?php
+#[Template('a.html.twig')]
+#[IsGranted(Voter::class)]
+final class A {
+    public function __construct(private Users $users) {}
+    public function list(): array { return ['no' => $no]; }
+    public function __invoke(): array { return ['user' => $user]; }
+}
+
+#[Template('b.html.twig')]
+class B { public function other(): array { return ['no' => $no]; } }
+
+class C {
+    public function __invoke(): array { return ['no' => $no]; }
+
+    #[Template('c.html.twig'), IsGranted(Voter::class)]
+    public function c(): array { return ['c' => $c]; }
+}`;
+  assert.deepEqual(scan(php), [
+    ['a.html.twig', 'user', '$user'],
+    ['c.html.twig', 'c', '$c'],
   ]);
 });
 

@@ -66,6 +66,8 @@ test('reads routes with their path, methods and parameters', () => {
     { name: 'home', path: '/', methods: 'ANY', parameters: [] },
   ]);
   assert.deepEqual(routeParameters('/{_locale}/post/{!id}.{_format}', { _format: 'html' }), ['_locale', 'id', '_format = "html"']);
+  // Not the properties every JavaScript object has.
+  assert.deepEqual(routeParameters('/{constructor}/{toString}', {}), ['constructor', 'toString']);
 });
 
 test('keeps the curated built-ins and adds the project entries', () => {

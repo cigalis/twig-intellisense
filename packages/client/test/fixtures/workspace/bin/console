@@ -12,9 +12,18 @@ if (is_file('e2e-console-down')) {
     fwrite(STDERR, 'service "php" is not running');
     exit(1);
 }
+// While an e2e test keeps this file, take some time, and log when each run starts and ends.
+$slow = $argv[1] === 'debug:router' && is_file('e2e-console-slow');
+if ($slow) {
+    file_put_contents('e2e-console-slow', 'start ', FILE_APPEND);
+    sleep(3);
+}
 $output = file_get_contents(__DIR__.'/../../symfony/'.$file);
 // Routes an e2e test adds by writing config/e2e-routes.json, like a project adds routes in config/routes/.
 if ($file === 'debug-router.json' && is_file('config/e2e-routes.json')) {
     $output = json_encode(json_decode($output, true) + json_decode(file_get_contents('config/e2e-routes.json'), true));
+}
+if ($slow) {
+    file_put_contents('e2e-console-slow', 'end ', FILE_APPEND);
 }
 echo $output;

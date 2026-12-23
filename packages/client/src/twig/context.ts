@@ -1,4 +1,4 @@
-import type { Region } from './lexer.ts';
+import { TRAILING_NAME, type Region } from './lexer.ts';
 import { walk, type Block, type Template } from './structure.ts';
 import { chainBefore } from './types.ts';
 
@@ -37,7 +37,7 @@ export function contextAt(template: Template, offset: number): Context | undefin
     return { kind: 'string', start, end, value: text.slice(start, end), region, templateReference, routeReference };
   }
 
-  const word = /[a-zA-Z_]\w*$/.exec(before)?.[0] ?? '';
+  const word = TRAILING_NAME.exec(before)?.[0] ?? '';
   const start = offset - word.length;
   const head = before.slice(0, before.length - word.length);
   if (region.kind === 'statement' && /^\s*$/.test(head)) {
@@ -52,6 +52,8 @@ export function contextAt(template: Template, offset: number): Context | undefin
     return receiver && { kind: 'attribute', start, region, receiver };
   }
   if (/\d$/.test(head)) return undefined; // number
+  // A hash key or an argument's name (`{title: 1}`, `f(title: 1)`), not a variable, except in `{% types {title: '…'} %}`.
+  if (region.tag !== 'types' && /[{(,]\s*$/.test(head) && /^[\w\x7f-\uffff]*\s*:/.test(text.slice(offset, region.contentEnd))) return undefined;
   return { kind: 'function', start, region };
 }
 
@@ -73,14 +75,21 @@ function openQuote(code: string): { char: string; index: number } | undefined {
   return open;
 }
 
+/** The blocks whose body contains `offset`, outermost first. */
+function blocksAt(template: Template, offset: number): Block[] {
+  return [...walk(template.blocks)].filter((block) => block.open.end <= offset && offset <= (block.close?.start ?? block.end ?? Infinity));
+}
+
 /** The innermost block whose body contains `offset`. */
-export function openBlockAt(template: Template, offset: number): Block | undefined {
-  let found: Block | undefined;
-  for (const block of walk(template.blocks)) {
-    const end = block.close?.start ?? block.end ?? Infinity;
-    if (block.open.end <= offset && offset <= end) found = block;
-  }
-  return found;
+export const openBlockAt = (template: Template, offset: number): Block | undefined => blocksAt(template, offset).at(-1);
+
+/**
+ * Whether the end tag of the innermost block at `offset` is missing. In `{% if a %}{% if b %}¦{% endif %}` it is,
+ * although the inner `if` has one: the outer `if` is left without.
+ */
+export function lacksEndTag(template: Template, offset: number): boolean {
+  const blocks = blocksAt(template, offset);
+  return blocks.some((block) => block.tag === blocks.at(-1)?.tag && !block.close);
 }
 
 /** Template names referenced by `extends` tags; strings concatenated with `~` are not names. */

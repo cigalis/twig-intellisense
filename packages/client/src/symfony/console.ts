@@ -38,9 +38,10 @@ const RETRY_DELAY = 10_000;
  */
 export function watchSymfony(context: vscode.ExtensionContext, log: vscode.OutputChannel): void {
   const stateKey = (folder: vscode.WorkspaceFolder) => `symfony:${folder.uri}`;
-  const generations = new Map<string, number>();
   const timers = new Map<string, NodeJS.Timeout>();
   const running = new Map<string, Set<ChildProcess>>();
+  /** Folders to run again once their current run ends. */
+  const outdated = new Set<string>();
   const warned = new Set<string>();
   /** When the last run failed, for the folders where it did. */
   const failedAt = new Map<string, number>();
@@ -50,16 +51,15 @@ export function watchSymfony(context: vscode.ExtensionContext, log: vscode.Outpu
   const refresh = async (folder: vscode.WorkspaceFolder) => {
     if (!vscode.workspace.isTrusted) return;
     const key = folder.uri.toString();
+    // One run at a time: both would write to the project's cache, and killing `docker compose exec` leaves PHP running in the container.
+    if (running.has(key)) {
+      outdated.add(key);
+      return;
+    }
     const config = vscode.workspace.getConfiguration('twigIntellisense', folder);
     const consolePath = (config.get<string>('symfony.console') || 'bin/console').replace(/\\/g, '/');
     const root = folder.uri.fsPath;
-    const generation = (generations.get(key) ?? 0) + 1;
-    generations.set(key, generation);
     failedAt.delete(key);
-    // Stop the previous run: its result would be dropped anyway, and both would write to the project's cache.
-    running.get(key)?.forEach((child) => child.kill());
-    const children = new Set<ChildProcess>();
-    running.set(key, children);
     if (!existsSync(path.join(root, consolePath))) {
       cache.delete(key);
       void context.workspaceState.update(stateKey(folder), undefined);
@@ -69,12 +69,13 @@ export function watchSymfony(context: vscode.ExtensionContext, log: vscode.Outpu
     // Symfony's project dir holds `bin/console`; loader paths are printed relative to it.
     const projectDir = path.resolve(root, consolePath, '../..');
 
+    const children = new Set<ChildProcess>();
+    running.set(key, children);
     const command = (name: string) => run(php, [...phpArgs, '-d', 'display_errors=stderr', consolePath, name, '--format=json'], root, children);
     const [twig, routes] = await Promise.allSettled([
       command('debug:twig').then((output) => parseDebugTwig(output, projectDir)),
       command('debug:router').then(parseDebugRouter),
     ]);
-    if (generations.get(key) !== generation) return; // a newer run replaced this one
     running.delete(key);
     const previous = cache.get(key) ?? {};
     for (const [name, result] of [['debug:twig', twig], ['debug:router', routes]] as const) {
@@ -89,6 +90,10 @@ export function watchSymfony(context: vscode.ExtensionContext, log: vscode.Outpu
     };
     cache.set(key, data);
     void context.workspaceState.update(stateKey(folder), data);
+    if (outdated.delete(key)) {
+      void refresh(folder);
+      return;
+    }
     // Only when data is missing: with a previous result, completion still works (e.g. PHP code broken while being edited).
     if ((!data.twig || !data.routes) && !warned.has(key)) {
       warned.add(key);

@@ -14,7 +14,7 @@ const CLOSE = ')]}';
 
 /**
  * Variables passed to templates by the render calls of a PHP file (`render`, `renderView`, `renderBlock`…, on a controller
- * or Twig's `Environment`) and by `#[Template]` methods, from the keys of their array literal.
+ * or Twig's `Environment`) and by `#[Template]` methods or invokable classes, from the keys of their array literal.
  * A text scan, not a PHP parser: dynamic template names and variables that are not array literals are skipped.
  */
 export function scanRenders(php: string): RenderedVariable[] {
@@ -31,10 +31,17 @@ export function scanRenders(php: string): RenderedVariable[] {
   for (const m of code.matchAll(TEMPLATE_ATTRIBUTE)) {
     const open = m.index + m[0].length - 1;
     const template = stringAt(php, argument(code, argumentsAt(code, open), ['template'], 0));
-    // The method after the attribute: its returns, not those of its closures.
-    const fn = /\bfunction\b[^(]*\(/g;
-    fn.lastIndex = open;
+    // The method after the attribute (`__invoke()` for a class): its returns, not those of its closures.
+    const target = /(?<!::\s*)\b(?:class|function)\b/g;
+    target.lastIndex = open;
+    const declaration = target.exec(code);
+    if (!declaration) continue;
+    const isClass = declaration[0] === 'class';
+    const fn = isClass ? /\bfunction\s+__invoke\s*\(/g : /\bfunction\b[^(]*\(/g;
+    fn.lastIndex = declaration.index;
     const signature = fn.exec(code);
+    // Not the `__invoke()` of another class of the file.
+    if (isClass && signature && signature.index > closing(code, code.indexOf('{', declaration.index))) continue;
     const parameters = signature && closing(code, signature.index + signature[0].length - 1);
     // An abstract or interface method has no body: the next `{` is another method's.
     const body = parameters && /^[^{;]*\{/.exec(code.slice(parameters)) ? code.indexOf('{', parameters) : -1;
@@ -151,7 +158,7 @@ function arrayVariables(php: string, code: string, range: [number, number]): { n
   if (!array || array[1] !== range[1]) return [];
   const open = code.indexOf(code[range[0]] === '[' ? '[' : '(', range[0]);
   return argumentsAt(code, open).flatMap(([from, to]) => {
-    const key = /^(['"])(\w+)\1\s*=>\s*/.exec(php.slice(from, to));
+    const key = /^(['"])([\w\x7f-\uffff]+)\1\s*=>\s*/.exec(php.slice(from, to));
     const offset = key ? valueOffset(code, from + key[0].length, to) : undefined;
     return offset === undefined ? [] : [{ name: key![2], offset }];
   });

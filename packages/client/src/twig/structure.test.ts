@@ -41,6 +41,15 @@ test('lexes nested strings in interpolations', () => {
   ]);
 });
 
+test('inline comments do not change the form of a tag', () => {
+  const { blocks, problems } = parse('{% block # note\n title # note\n %}{% set x # note\n %}{% endset %}{% trans # note\n %}{% endtrans %}{% endblock %}');
+  assert.deepEqual(problems, []);
+  assert.equal(blocks[0].name, 'title');
+  assert.deepEqual(blocks[0].children.map((b) => b.tag), ['set', 'trans']);
+  // Still the short forms.
+  assert.deepEqual(parse("{% block title ' # ' %}{% set x = ' # ' %}").problems, []);
+});
+
 test('inline comments run to the end of the line', () => {
   const text = "{% props\n  ## it's open: '{{' %}\n  a = 1,\n%}{{ b }}";
   assert.deepEqual(lex(text).map((r) => [r.closed, slice(text, r.start, r.end)]), [
