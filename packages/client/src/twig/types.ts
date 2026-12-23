@@ -53,8 +53,9 @@ export function declaredTypes(template: Template): Map<string, string> {
   return types;
 }
 
-/** Names of an attribute chain such as `user.address` or `user.getOrders(1).first`, if `code` is one. */
-export function parseChain(code: string): string[] | undefined {
+/** Names of an attribute chain such as `user.address` or `user.getOrders(1).first`, if `source` is one. */
+export function parseChain(source: string): string[] | undefined {
+  const code = maskStrings(source); // brackets in strings do not count
   const names: string[] = [];
   const re = /\s*([a-zA-Z_]\w*)\s*/y;
   let i = 0;
@@ -85,8 +86,9 @@ function closingParen(code: string, open: number): number {
   return -1;
 }
 
-/** Names of the attribute chain that ends `code` (`user.address` in `{{ user.address`), if any. */
-export function chainBefore(code: string): string[] | undefined {
+/** Names of the attribute chain that ends `source` (`user.address` in `{{ user.address`), if any. */
+export function chainBefore(source: string): string[] | undefined {
+  const code = maskStrings(source);
   const names: string[] = [];
   let i = code.length;
   const skipSpaces = () => {
@@ -300,6 +302,7 @@ export interface Include {
   only: boolean;
 }
 
+/** `code` with the contents of its strings blanked (quotes kept). */
 const maskStrings = (code: string) => code.replace(/(['"])(?:\\[\s\S]|(?!\1)[\s\S])*\1/g, (s) => s[0] + ' '.repeat(s.length - 2) + s[0]);
 const stringsIn = (code: string) => [...code.matchAll(/(['"])((?:\\.|(?!\1).)*)\1/g)].map((m) => m[2]);
 

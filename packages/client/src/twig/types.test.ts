@@ -71,6 +71,9 @@ test('parses attribute chains', () => {
   assert.equal(parseChain('a ~ b'), undefined);
   assert.deepEqual(chainBefore('{{ user.getAddress() '), ['user', 'getAddress']);
   assert.equal(chainBefore('x|first'), undefined);
+  // Brackets in strings.
+  assert.deepEqual(parseChain("user.trans(':)').name"), ['user', 'trans', 'name']);
+  assert.deepEqual(chainBefore(`{{ user.trans(':(', ")")`), ['user', 'trans']);
 });
 
 test('finds class and element types', () => {
