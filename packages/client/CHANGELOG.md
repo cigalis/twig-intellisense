@@ -13,6 +13,7 @@ All notable changes to this extension are documented here. The format follows [K
 - Tag completion no longer puts the end tag of a block first when the block already has one.
 - Grouped PHP imports (`use App\Entity\{User, Address as Home};`) are read to resolve the types of PHP members.
 - A bracket inside a string argument, as in `user.find(':)').name`, no longer hides the type of the expression.
+- Enter after `{% stopwatch %}` indents, like after the other tags with a body.
 
 ## [0.1.2] - 2026-12-22
 
