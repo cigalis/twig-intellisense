@@ -69,7 +69,7 @@ export function parse(text: string): Template {
       stack.pop()!.close = region;
     } else if (isPaired(region, text, endTags)) {
       const block: Block = { tag, open: region, middles: [], children: [] };
-      const name = LEADING_NAME.exec(text.slice(region.tagStart + tag.length, region.contentEnd));
+      const name = LEADING_NAME.exec(argumentsOf(region, text));
       if (name && (tag === 'block' || tag === 'macro')) {
         block.name = name[1];
         block.nameStart = region.tagStart + tag.length + name[0].length - name[1].length;
@@ -82,9 +82,14 @@ export function parse(text: string): Template {
   return { text, regions, blocks: roots, problems };
 }
 
+/** What follows the tag name, with inline comments blanked (also a ` #` in a string: only the start matters to callers). */
+function argumentsOf(region: Region, text: string): string {
+  return text.slice(region.tagStart + region.tag.length, region.contentEnd).replace(/(?<=\s)#[^\n]*/g, (comment) => ' '.repeat(comment.length));
+}
+
 function isPaired(region: Region, text: string, endTags: Set<string>): boolean {
   const { tag } = region;
-  const args = text.slice(region.tagStart + tag.length, region.contentEnd);
+  const args = argumentsOf(region, text);
   // `{% block title 'Home' %}` and `{% set x = 1 %}` are the short, unpaired forms.
   if (tag === 'block' || tag === 'set') return ONLY_NAME.test(args);
   if (tag === 'verbatim' || tag === 'raw') return true;
